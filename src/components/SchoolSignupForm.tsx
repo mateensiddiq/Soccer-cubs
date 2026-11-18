@@ -173,7 +173,7 @@ export default function SchoolSignupForm({
         <div className="mt-6 space-y-4">
           <p className="text-sm text-brown-soft">
             {location.name} runs in sessions. Pick one session, or pay once
-            for the full year.
+            for the remaining sessions.
           </p>
           <div className="space-y-3">
             {sessions.map((s) => {
@@ -210,9 +210,9 @@ export default function SchoolSignupForm({
                     : "border-brown/25 hover:border-action/60"
                 }`}
               >
-                <p className="font-heading font-bold text-brown">Full Year</p>
+                <p className="font-heading font-bold text-brown">Remaining Sessions</p>
                 <p className="text-sm text-brown-soft">
-                  Pay once now to cover all {sessions.length} sessions.
+                  Pay once now to cover the remaining {sessions.length} sessions.
                 </p>
               </button>
             )}

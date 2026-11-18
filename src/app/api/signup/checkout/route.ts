@@ -155,7 +155,7 @@ export async function POST(request: Request) {
               price_data: {
                 currency: "usd",
                 unit_amount: billingPlan.immediateChargeCents,
-                product_data: { name: "Prorated first month (50% off)" },
+                product_data: { name: billingPlan.immediateChargeLabel ?? "First month" },
               },
               quantity: 1,
             },

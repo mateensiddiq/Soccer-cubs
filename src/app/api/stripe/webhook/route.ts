@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { sendOwnerNotification, sendParentEmail } from "@/lib/email";
 import { computeMonthlyBillingPlan } from "@/lib/monthlyBilling";
 import { buildWelcomeEmail } from "@/lib/emailTemplates";
+import { easternDateParts, formatDate } from "@/lib/easternTime";
 
 // Live and test mode each sign with their own secret, even though both send
 // to this same URL. STRIPE_WEBHOOK_SECRET_TEST is optional — set it to also
@@ -185,6 +186,49 @@ export async function POST(request: Request) {
           .from("enrollments")
           .update({ status })
           .eq("stripe_subscription_id", subscription.id);
+      }
+
+      // A parent canceling just schedules the subscription to end at their
+      // current period's close (cancel_at) — it doesn't delete the
+      // subscription right away, so `customer.subscription.deleted` above
+      // wouldn't fire until weeks later. Notify as soon as the
+      // cancellation is actually requested instead of only once it's
+      // fully taken effect. previousAttributes tells us this update is the
+      // one that just introduced cancel_at, so this only fires once.
+      const previousAttributes = event.data.previous_attributes as
+        | Partial<Stripe.Subscription>
+        | undefined;
+      const justScheduledCancellation =
+        subscription.cancel_at != null && previousAttributes && "cancel_at" in previousAttributes;
+
+      if (justScheduledCancellation) {
+        const { data: enrollment } = await db
+          .from("enrollments")
+          .select("child_name, parent_name, parent_email, locations(name)")
+          .eq("stripe_subscription_id", subscription.id)
+          .single();
+
+        if (enrollment) {
+          const enrollmentWithLocation = enrollment as unknown as {
+            locations?: { name?: string };
+          };
+          const locationName = enrollmentWithLocation.locations?.name ?? "Soccer Cubs";
+          const { year, month, day } = easternDateParts(new Date(subscription.cancel_at! * 1000));
+          const endDateIso = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+
+          after(async () => {
+            try {
+              await sendOwnerNotification(
+                `Subscription canceling: ${enrollment.child_name}`,
+                `<p><strong>${enrollment.child_name}</strong>'s Soccer Cubs membership at <strong>${locationName}</strong> was just canceled by the parent.</p>
+                 <p>It'll stay active through <strong>${formatDate(endDateIso)}</strong>, then end.</p>
+                 <p>Parent: ${enrollment.parent_name} (${enrollment.parent_email})</p>`
+              );
+            } catch (err) {
+              console.error("Failed to send subscription-canceling owner notification", err);
+            }
+          });
+        }
       }
       break;
     }

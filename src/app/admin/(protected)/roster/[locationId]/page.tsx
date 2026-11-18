@@ -94,7 +94,7 @@ export default async function RosterLocationPage({
         label: s.name,
         enrollments: bySession.get(s.id) ?? [],
       })),
-      ...(fullYear.length > 0 ? [{ key: "full-year", label: "Full Year", enrollments: fullYear }] : []),
+      ...(fullYear.length > 0 ? [{ key: "full-year", label: "Remaining Sessions", enrollments: fullYear }] : []),
       ...(unassigned.length > 0 ? [{ key: "unassigned", label: "Unassigned", enrollments: unassigned }] : []),
     ];
   } else if ((classGroups ?? []).length > 1) {

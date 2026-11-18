@@ -83,7 +83,7 @@ export default async function PlayerDetailPage({
             value={
               withRelations.class_groups?.label ??
               withRelations.sessions?.name ??
-              (enrollment.is_full_year ? "Full Year" : null)
+              (enrollment.is_full_year ? "Remaining Sessions" : null)
             }
           />
         </div>

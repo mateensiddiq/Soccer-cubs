@@ -49,8 +49,18 @@ export async function POST(request: Request) {
     if (location.full_year_price_cents == null) {
       return Response.json({ error: "Full-year option not available." }, { status: 400 });
     }
+    // Named from whichever sessions are actually still active, so this
+    // never overstates coverage once a session (like an early one that's
+    // already underway) has been retired from the sign-up options.
+    const { data: activeSessions } = await db
+      .from("sessions")
+      .select("name")
+      .eq("location_id", locationId)
+      .eq("active", true)
+      .order("display_order", { ascending: true });
+    const sessionNames = (activeSessions ?? []).map((s) => s.name).join(", ");
     return Response.json({
-      label: "Full Year (all sessions)",
+      label: sessionNames ? `Remaining Sessions (${sessionNames})` : "Remaining Sessions",
       priceCents: location.full_year_price_cents,
     });
   }
