@@ -5,7 +5,7 @@ import PageHero from "@/components/PageHero";
 import ManageSubscriptionPanel, {
   type Membership,
 } from "@/components/ManageSubscriptionPanel";
-import { verifyBillingToken } from "@/lib/billingToken";
+import { verifyBillingTokenCustomers } from "@/lib/billingToken";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getStripe } from "@/lib/stripe";
 import { addMonthsClamped, formatFreezeDate } from "@/lib/subscriptionFreeze";
@@ -20,17 +20,17 @@ export default async function ManageSubscriptionPage({
   searchParams: Promise<{ token?: string }>;
 }) {
   const { token } = await searchParams;
-  const customerId = token ? verifyBillingToken(token) : null;
+  const customerIds = token ? await verifyBillingTokenCustomers(token) : null;
 
-  if (!token || !customerId) {
+  if (!token || !customerIds) {
     redirect("/billing?error=expired");
   }
 
   const db = supabaseAdmin();
   const { data: enrollments } = await db
     .from("enrollments")
-    .select("id, child_name, stripe_subscription_id, locations(name)")
-    .eq("stripe_customer_id", customerId)
+    .select("id, child_name, stripe_customer_id, stripe_subscription_id, locations(name)")
+    .in("stripe_customer_id", customerIds)
     .not("stripe_subscription_id", "is", null)
     .in("status", ["active", "past_due"])
     .order("created_at", { ascending: false });
@@ -42,6 +42,7 @@ export default async function ManageSubscriptionPage({
       const row = enrollment as unknown as {
         id: string;
         child_name: string;
+        stripe_customer_id: string;
         stripe_subscription_id: string;
         locations?: { name?: string };
       };
@@ -50,6 +51,7 @@ export default async function ManageSubscriptionPage({
 
       return {
         subscriptionId: row.stripe_subscription_id,
+        customerId: row.stripe_customer_id,
         childName: row.child_name,
         locationName: row.locations?.name ?? "Soccer Cubs",
         isFrozen: Boolean(subscription.pause_collection),

@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { supabaseAdmin } from "./supabase";
 
 const TOKEN_TTL_MS = 15 * 60 * 1000; // 15 minutes
 
@@ -42,4 +43,26 @@ export function verifyBillingToken(token: string): string | null {
   } catch {
     return null;
   }
+}
+
+// Each kid's signup can create its own Stripe customer for the same parent.
+// The emailed link proves they own that email, so it covers every customer
+// under it; otherwise siblings signed up separately can't be frozen or cancelled.
+export async function verifyBillingTokenCustomers(token: string): Promise<string[] | null> {
+  const customerId = verifyBillingToken(token);
+  if (!customerId) return null;
+  const db = supabaseAdmin();
+  const { data: own } = await db
+    .from("enrollments")
+    .select("parent_email")
+    .eq("stripe_customer_id", customerId)
+    .limit(1)
+    .maybeSingle();
+  if (!own?.parent_email) return [customerId];
+  const { data } = await db
+    .from("enrollments")
+    .select("stripe_customer_id")
+    .eq("parent_email", own.parent_email)
+    .not("stripe_customer_id", "is", null);
+  return [...new Set([customerId, ...(data ?? []).map((r) => r.stripe_customer_id as string)])];
 }

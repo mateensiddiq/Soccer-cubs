@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getStripe } from "@/lib/stripe";
-import { verifyBillingToken } from "@/lib/billingToken";
+import { verifyBillingTokenCustomers } from "@/lib/billingToken";
 import { addMonthsClamped, formatFreezeDate } from "@/lib/subscriptionFreeze";
 import { sendParentEmail } from "@/lib/email";
 
@@ -19,8 +19,8 @@ export async function POST(request: Request) {
   }
 
   const { token, subscriptionId, months } = parsed.data;
-  const customerId = verifyBillingToken(token);
-  if (!customerId) {
+  const customerIds = await verifyBillingTokenCustomers(token);
+  if (!customerIds) {
     return Response.json(
       { error: "Your session has expired. Please request a new link." },
       { status: 401 }
@@ -28,13 +28,13 @@ export async function POST(request: Request) {
   }
 
   // Only allow freezing a subscription that actually belongs to this
-  // customer — the token proves the requester owns customerId, but not
+  // customer — the token proves the requester owns these customers, but not
   // which subscription they're allowed to touch.
   const db = supabaseAdmin();
   const { data: enrollment } = await db
     .from("enrollments")
     .select("parent_email, parent_name, child_name")
-    .eq("stripe_customer_id", customerId)
+    .in("stripe_customer_id", customerIds)
     .eq("stripe_subscription_id", subscriptionId)
     .in("status", ["active", "past_due"])
     .maybeSingle();

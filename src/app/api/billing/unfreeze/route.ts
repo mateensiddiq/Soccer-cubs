@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getStripe } from "@/lib/stripe";
-import { verifyBillingToken } from "@/lib/billingToken";
+import { verifyBillingTokenCustomers } from "@/lib/billingToken";
 
 const bodySchema = z.object({
   token: z.string(),
@@ -16,8 +16,8 @@ export async function POST(request: Request) {
   }
 
   const { token, subscriptionId } = parsed.data;
-  const customerId = verifyBillingToken(token);
-  if (!customerId) {
+  const customerIds = await verifyBillingTokenCustomers(token);
+  if (!customerIds) {
     return Response.json(
       { error: "Your session has expired. Please request a new link." },
       { status: 401 }
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   const { data: enrollment } = await db
     .from("enrollments")
     .select("id")
-    .eq("stripe_customer_id", customerId)
+    .in("stripe_customer_id", customerIds)
     .eq("stripe_subscription_id", subscriptionId)
     .in("status", ["active", "past_due"])
     .maybeSingle();

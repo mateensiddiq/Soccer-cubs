@@ -6,6 +6,7 @@ import { Button } from "./Button";
 
 export type Membership = {
   subscriptionId: string;
+  customerId: string;
   childName: string;
   locationName: string;
   isFrozen: boolean;
@@ -72,17 +73,17 @@ export default function ManageSubscriptionPanel({
     }
   }
 
-  async function handlePortal() {
-    setPending("portal");
-    setErrors((e) => ({ ...e, portal: "" }));
+  async function handlePortal(customerId: string, errorKey: string) {
+    setPending(`portal-${customerId}`);
+    setErrors((e) => ({ ...e, [errorKey]: "" }));
     try {
-      const data = await post("/api/billing/portal-session", { token });
+      const data = await post("/api/billing/portal-session", { token, customerId });
       window.location.href = data.url;
     } catch (err) {
       setPending(null);
       setErrors((e) => ({
         ...e,
-        portal: err instanceof Error ? err.message : "Something went wrong.",
+        [errorKey]: err instanceof Error ? err.message : "Something went wrong.",
       }));
     }
   }
@@ -97,6 +98,10 @@ export default function ManageSubscriptionPanel({
       </div>
     );
   }
+
+  // Siblings signed up separately live under different Stripe customers, and
+  // the Stripe portal only shows one customer at a time.
+  const multiCustomer = new Set(memberships.map((m) => m.customerId)).size > 1;
 
   return (
     <div className="space-y-6">
@@ -155,6 +160,19 @@ export default function ManageSubscriptionPanel({
             </div>
           )}
 
+          {multiCustomer && (
+            <Button
+              variant="ghost"
+              className="mt-3 !text-sm !py-2 !px-4"
+              disabled={pending === `portal-${m.customerId}`}
+              onClick={() => handlePortal(m.customerId, m.subscriptionId)}
+            >
+              {pending === `portal-${m.customerId}`
+                ? "Loading…"
+                : `Update Payment Method or Cancel for ${m.childName}`}
+            </Button>
+          )}
+
           {errors[m.subscriptionId] && (
             <p className="mt-2 text-sm text-orange-dark font-semibold">
               {errors[m.subscriptionId]}
@@ -163,14 +181,22 @@ export default function ManageSubscriptionPanel({
         </div>
       ))}
 
-      <div className="text-center">
-        <Button variant="ghost" onClick={handlePortal} disabled={pending === "portal"}>
-          {pending === "portal" ? "Loading…" : "Update Payment Method or Cancel"}
-        </Button>
-        {errors.portal && (
-          <p className="mt-2 text-sm text-orange-dark font-semibold">{errors.portal}</p>
-        )}
-      </div>
+      {!multiCustomer && (
+        <div className="text-center">
+          <Button
+            variant="ghost"
+            onClick={() => handlePortal(memberships[0].customerId, "portal")}
+            disabled={pending === `portal-${memberships[0].customerId}`}
+          >
+            {pending === `portal-${memberships[0].customerId}`
+              ? "Loading…"
+              : "Update Payment Method or Cancel"}
+          </Button>
+          {errors.portal && (
+            <p className="mt-2 text-sm text-orange-dark font-semibold">{errors.portal}</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

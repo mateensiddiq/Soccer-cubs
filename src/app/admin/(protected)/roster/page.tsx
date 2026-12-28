@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { supabaseAdmin } from "@/lib/supabase";
+import { currentAndUpcomingSessions, isEnrollmentOnRoster } from "@/lib/sessionRoster";
 
 export const dynamic = "force-dynamic";
 
@@ -8,16 +9,32 @@ export default async function RosterSchoolsPage() {
 
   const { data: locations } = await db
     .from("locations")
-    .select("id, name, address")
+    .select("id, name, address, pricing_mode")
     .order("display_order", { ascending: true });
 
-  const { data: enrollments } = await db
-    .from("enrollments")
-    .select("location_id, status")
-    .in("status", ["active", "past_due"]);
+  const [{ data: enrollments }, { data: sessions }] = await Promise.all([
+    db
+      .from("enrollments")
+      .select("location_id, status, session_id, is_full_year")
+      .in("status", ["active", "past_due"]),
+    db.from("sessions").select("id, location_id, name, start_date, end_date, display_order"),
+  ]);
+
+  // For session-based schools, count only the kids in the current session
+  // (its own sign-ups plus Remaining Sessions families), so the number
+  // rolls over on its own when the next session starts.
+  const relevantSessionIdsByLocation = new Map<string, Set<string>>();
+  for (const location of locations ?? []) {
+    if (location.pricing_mode !== "sessions") continue;
+    const locationSessions = (sessions ?? []).filter((s) => s.location_id === location.id);
+    const [current] = currentAndUpcomingSessions(locationSessions);
+    relevantSessionIdsByLocation.set(location.id, new Set(current ? [current.id] : []));
+  }
 
   const counts = new Map<string, number>();
   for (const e of enrollments ?? []) {
+    const relevantSessionIds = relevantSessionIdsByLocation.get(e.location_id);
+    if (relevantSessionIds && !isEnrollmentOnRoster(e, relevantSessionIds)) continue;
     counts.set(e.location_id, (counts.get(e.location_id) ?? 0) + 1);
   }
 

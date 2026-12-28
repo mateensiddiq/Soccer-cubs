@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase";
+import {
+  currentAndUpcomingSessions,
+  isEnrollmentOnRoster,
+  type DatedSession,
+} from "@/lib/sessionRoster";
 
 export const dynamic = "force-dynamic";
 
@@ -51,52 +56,73 @@ export default async function RosterLocationPage({
 
   if (!location) notFound();
 
-  const [{ data: enrollments }, { data: classGroups }, { data: sessions }] = await Promise.all([
-    db
-      .from("enrollments")
-      .select("id, child_name, child_dob, status, class_group_id, session_id, is_full_year")
-      .eq("location_id", locationId)
-      .in("status", ["active", "past_due"])
-      .order("child_name", { ascending: true }),
-    db
-      .from("class_groups")
-      .select("id, label, display_order")
-      .eq("location_id", locationId)
-      .eq("active", true)
-      .order("display_order", { ascending: true }),
-    location.pricing_mode === "sessions"
-      ? db
-          .from("sessions")
-          .select("id, name, display_order")
-          .eq("location_id", locationId)
-          .eq("active", true)
-          .order("display_order", { ascending: true })
-      : Promise.resolve({ data: [] as { id: string; name: string; display_order: number }[] }),
-  ]);
+  const [{ data: enrollments }, { data: classGroups }, { data: sessions }] =
+    await Promise.all([
+      db
+        .from("enrollments")
+        .select(
+          "id, child_name, child_dob, status, class_group_id, session_id, is_full_year",
+        )
+        .eq("location_id", locationId)
+        .in("status", ["active", "past_due"])
+        .order("child_name", { ascending: true }),
+      db
+        .from("class_groups")
+        .select("id, label, display_order")
+        .eq("location_id", locationId)
+        .eq("active", true)
+        .order("display_order", { ascending: true }),
+      // All sessions, not just ones still open for sign-ups: a session that's
+      // closed to new sign-ups can still be running. Which ones show is
+      // decided by date below.
+      location.pricing_mode === "sessions"
+        ? db
+            .from("sessions")
+            .select("id, name, start_date, end_date, display_order")
+            .eq("location_id", locationId)
+        : Promise.resolve({ data: [] as DatedSession[] }),
+    ]);
 
-  const allEnrollments = (enrollments ?? []) as EnrollmentRow[];
+  let allEnrollments = (enrollments ?? []) as EnrollmentRow[];
   let categories: Category[];
+  let summary = `${allEnrollments.length} enrolled`;
 
   if (location.pricing_mode === "sessions") {
+    // Sessions that have already ended drop off on their own once the next
+    // one starts; Remaining Sessions families show under every session
+    // they cover.
+    const relevantSessions = currentAndUpcomingSessions(sessions ?? []);
+    const relevantSessionIds = new Set(relevantSessions.map((s) => s.id));
+    allEnrollments = allEnrollments.filter((e) =>
+      isEnrollmentOnRoster(e, relevantSessionIds),
+    );
+
     const bySession = new Map<string, EnrollmentRow[]>();
-    const fullYear: EnrollmentRow[] = [];
+    const remaining: EnrollmentRow[] = [];
     const unassigned: EnrollmentRow[] = [];
     for (const e of allEnrollments) {
-      if (e.is_full_year) fullYear.push(e);
+      if (e.is_full_year) remaining.push(e);
       else if (e.session_id) {
         if (!bySession.has(e.session_id)) bySession.set(e.session_id, []);
         bySession.get(e.session_id)!.push(e);
       } else unassigned.push(e);
     }
     categories = [
-      ...(sessions ?? []).map((s) => ({
+      ...relevantSessions.map((s, i) => ({
         key: s.id,
-        label: s.name,
-        enrollments: bySession.get(s.id) ?? [],
+        label: i === 0 ? `${s.name} (now)` : s.name,
+        enrollments: [...(bySession.get(s.id) ?? []), ...remaining].sort(
+          (a, b) => a.child_name.localeCompare(b.child_name),
+        ),
       })),
-      ...(fullYear.length > 0 ? [{ key: "full-year", label: "Remaining Sessions", enrollments: fullYear }] : []),
-      ...(unassigned.length > 0 ? [{ key: "unassigned", label: "Unassigned", enrollments: unassigned }] : []),
+      ...(unassigned.length > 0
+        ? [{ key: "unassigned", label: "Unassigned", enrollments: unassigned }]
+        : []),
     ];
+    const current = categories[0];
+    if (relevantSessions.length > 0 && current) {
+      summary = `${current.enrollments.length} in ${relevantSessions[0].name} right now`;
+    }
   } else if ((classGroups ?? []).length > 1) {
     const byGroup = new Map<string, EnrollmentRow[]>();
     const unassigned: EnrollmentRow[] = [];
@@ -112,7 +138,9 @@ export default async function RosterLocationPage({
         label: g.label,
         enrollments: byGroup.get(g.id) ?? [],
       })),
-      ...(unassigned.length > 0 ? [{ key: "unassigned", label: "Unassigned", enrollments: unassigned }] : []),
+      ...(unassigned.length > 0
+        ? [{ key: "unassigned", label: "Unassigned", enrollments: unassigned }]
+        : []),
     ];
   } else {
     categories = [{ key: "all", label: null, enrollments: allEnrollments }];
@@ -120,11 +148,16 @@ export default async function RosterLocationPage({
 
   return (
     <div>
-      <Link href="/admin/roster" className="text-sm font-semibold text-brown-soft hover:text-orange">
+      <Link
+        href="/admin/roster"
+        className="text-sm font-semibold text-brown-soft hover:text-orange"
+      >
         ← All Schools
       </Link>
-      <h1 className="mt-2 font-heading font-extrabold text-2xl text-brown">{location.name}</h1>
-      <p className="mt-1 text-sm text-brown-soft">{allEnrollments.length} enrolled</p>
+      <h1 className="mt-2 font-heading font-extrabold text-2xl text-brown">
+        {location.name}
+      </h1>
+      <p className="mt-1 text-sm text-brown-soft">{summary}</p>
 
       <div className="mt-6 space-y-8">
         {allEnrollments.length === 0 && (
@@ -143,7 +176,9 @@ export default async function RosterLocationPage({
               )}
               <div className="space-y-3">
                 {category.enrollments.length === 0 ? (
-                  <p className="text-sm text-brown-soft">No one signed up here yet.</p>
+                  <p className="text-sm text-brown-soft">
+                    No one signed up here yet.
+                  </p>
                 ) : (
                   category.enrollments.map((e) => (
                     <Link
@@ -152,14 +187,25 @@ export default async function RosterLocationPage({
                       className="flex items-center justify-between bg-white rounded-2xl px-5 py-4 border-2 border-brown/10 shadow-sm hover:border-orange/40 transition-colors"
                     >
                       <div>
-                        <p className="font-heading font-bold text-brown">{e.child_name}</p>
-                        <p className="text-sm text-brown-soft">{formatAge(e.child_dob)}</p>
+                        <p className="font-heading font-bold text-brown">
+                          {e.child_name}
+                        </p>
+                        <p className="text-sm text-brown-soft">
+                          {formatAge(e.child_dob)}
+                        </p>
                       </div>
-                      {e.status === "past_due" && (
-                        <span className="text-xs font-bold text-white bg-orange-dark rounded-full px-3 py-1">
-                          Past Due
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {e.is_full_year && (
+                          <span className="text-xs font-semibold text-brown-soft bg-cream-dark rounded-full px-3 py-1">
+                            Remaining Sessions
+                          </span>
+                        )}
+                        {e.status === "past_due" && (
+                          <span className="text-xs font-bold text-white bg-orange-dark rounded-full px-3 py-1">
+                            Past Due
+                          </span>
+                        )}
+                      </div>
                     </Link>
                   ))
                 )}
