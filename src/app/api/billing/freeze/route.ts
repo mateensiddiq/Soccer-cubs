@@ -3,7 +3,8 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { getStripe } from "@/lib/stripe";
 import { verifyBillingTokenCustomers } from "@/lib/billingToken";
 import { addMonthsClamped, formatFreezeDate } from "@/lib/subscriptionFreeze";
-import { sendParentEmail } from "@/lib/email";
+import { escapeHtml, sendParentEmail } from "@/lib/email";
+import { siteUrl } from "@/lib/siteUrl";
 
 const bodySchema = z.object({
   token: z.string(),
@@ -62,16 +63,15 @@ export async function POST(request: Request) {
   });
 
   const resumeLabel = formatFreezeDate(resumesAt);
-  const origin = request.headers.get("origin") ?? new URL(request.url).origin;
 
   try {
     await sendParentEmail(
       enrollment.parent_email,
       "Your Soccer Cubs membership is frozen",
       `
-        <p>Hi ${enrollment.parent_name},</p>
-        <p>${enrollment.child_name}'s Soccer Cubs membership is now frozen for ${months} month${months > 1 ? "s" : ""}. You won't be charged again until billing resumes on ${resumeLabel}.</p>
-        <p>You can unfreeze anytime from the <a href="${origin}/billing">Manage My Subscription</a> page.</p>
+        <p>Hi ${escapeHtml(enrollment.parent_name)},</p>
+        <p>${escapeHtml(enrollment.child_name)}'s Soccer Cubs membership is now frozen for ${months} month${months > 1 ? "s" : ""}. You won't be charged again until billing resumes on ${resumeLabel}.</p>
+        <p>You can unfreeze anytime from the <a href="${siteUrl()}/billing">Manage My Subscription</a> page.</p>
       `
     );
   } catch (err) {

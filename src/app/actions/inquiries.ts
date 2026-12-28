@@ -1,7 +1,8 @@
 "use server";
 
 import { supabaseAdmin } from "@/lib/supabase";
-import { sendOwnerNotification } from "@/lib/email";
+import { escapeHtml, sendOwnerNotification } from "@/lib/email";
+import { clientIp, TOO_MANY_REQUESTS, withinRateLimit } from "@/lib/rateLimit";
 import { contactSchema, birthdaySchema } from "@/lib/validation";
 import type { InquiryType } from "@/types/database";
 
@@ -94,6 +95,10 @@ async function saveInquiry(
     message: string;
   }
 ): Promise<InquiryFormState> {
+  if (!(await withinRateLimit("inquiry", await clientIp(), 5, 60 * 60))) {
+    return { status: "error", message: TOO_MANY_REQUESTS };
+  }
+
   try {
     const { error } = await supabaseAdmin()
       .from("inquiries")
@@ -106,11 +111,11 @@ async function saveInquiry(
       `${label}: ${fields.name}`,
       `
         <p><strong>Type:</strong> ${label}</p>
-        <p><strong>Name:</strong> ${fields.name}</p>
-        <p><strong>Email:</strong> ${fields.email}</p>
-        <p><strong>Phone:</strong> ${fields.phone ?? "Not provided"}</p>
-        ${fields.event_date ? `<p><strong>Event date:</strong> ${fields.event_date}</p>` : ""}
-        <p><strong>Message:</strong><br/>${fields.message.replace(/\n/g, "<br/>")}</p>
+        <p><strong>Name:</strong> ${escapeHtml(fields.name)}</p>
+        <p><strong>Email:</strong> ${escapeHtml(fields.email)}</p>
+        <p><strong>Phone:</strong> ${escapeHtml(fields.phone ?? "Not provided")}</p>
+        ${fields.event_date ? `<p><strong>Event date:</strong> ${escapeHtml(fields.event_date)}</p>` : ""}
+        <p><strong>Message:</strong><br/>${escapeHtml(fields.message).replace(/\n/g, "<br/>")}</p>
       `
     );
 

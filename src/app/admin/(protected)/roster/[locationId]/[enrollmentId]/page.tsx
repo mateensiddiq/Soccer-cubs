@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { requireAdmin } from "@/lib/adminAuth";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,7 @@ export default async function PlayerDetailPage({
 }: {
   params: Promise<{ locationId: string; enrollmentId: string }>;
 }) {
+  await requireAdmin();
   const { locationId, enrollmentId } = await params;
   const db = supabaseAdmin();
 

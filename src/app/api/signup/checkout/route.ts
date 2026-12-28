@@ -2,6 +2,8 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { getStripe } from "@/lib/stripe";
 import { signupChildInfoSchema } from "@/lib/validation";
 import { computeMonthlyBillingPlan } from "@/lib/monthlyBilling";
+import { clientIp, TOO_MANY_REQUESTS, withinRateLimit } from "@/lib/rateLimit";
+import { siteUrl } from "@/lib/siteUrl";
 
 export async function POST(request: Request) {
   const json = await request.json().catch(() => null);
@@ -37,6 +39,10 @@ export async function POST(request: Request) {
     emergency2Phone,
   } = parsed.data;
 
+  if (!(await withinRateLimit("checkout", await clientIp(), 20, 60 * 60))) {
+    return Response.json({ error: TOO_MANY_REQUESTS }, { status: 429 });
+  }
+
   const db = supabaseAdmin();
 
   const { data: location, error: locationError } = await db
@@ -49,6 +55,19 @@ export async function POST(request: Request) {
 
   if (locationError || !location || !location.active) {
     return Response.json({ error: "Location not found." }, { status: 404 });
+  }
+
+  if (classGroupId) {
+    const { data: group } = await db
+      .from("class_groups")
+      .select("id")
+      .eq("id", classGroupId)
+      .eq("location_id", locationId)
+      .eq("active", true)
+      .maybeSingle();
+    if (!group) {
+      return Response.json({ error: "Class time not found." }, { status: 404 });
+    }
   }
 
   // Figure out which Stripe price to charge and whether this is a
@@ -142,7 +161,6 @@ export async function POST(request: Request) {
         })
       : {};
 
-  const origin = request.headers.get("origin") ?? new URL(request.url).origin;
   const stripe = getStripe();
 
   const session = await stripe.checkout.sessions.create({
@@ -174,8 +192,8 @@ export async function POST(request: Request) {
         }
       : {}),
     metadata: { enrollment_id: enrollment.id },
-    success_url: `${origin}/signup/success?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin}/signup`,
+    success_url: `${siteUrl()}/signup/success?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${siteUrl()}/signup`,
   });
 
   if (!session.url) {

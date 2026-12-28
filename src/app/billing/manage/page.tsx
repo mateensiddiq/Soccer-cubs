@@ -49,11 +49,15 @@ export default async function ManageSubscriptionPage({
       const subscription = await stripe.subscriptions.retrieve(row.stripe_subscription_id);
       const currentPeriodEnd = subscription.items.data[0]?.current_period_end ?? null;
 
+      const endsAt =
+        subscription.cancel_at ?? (subscription.cancel_at_period_end ? currentPeriodEnd : null);
+
       return {
         subscriptionId: row.stripe_subscription_id,
         customerId: row.stripe_customer_id,
         childName: row.child_name,
         locationName: row.locations?.name ?? "Soccer Cubs",
+        endsLabel: endsAt ? formatFreezeDate(endsAt) : null,
         isFrozen: Boolean(subscription.pause_collection),
         resumesAtLabel: subscription.pause_collection?.resumes_at
           ? formatFreezeDate(subscription.pause_collection.resumes_at)

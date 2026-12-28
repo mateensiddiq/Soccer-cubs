@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { requireAdmin } from "@/lib/adminAuth";
 import { supabaseAdmin } from "@/lib/supabase";
 import { currentAndUpcomingSessions, isEnrollmentOnRoster } from "@/lib/sessionRoster";
 
 export const dynamic = "force-dynamic";
 
 export default async function RosterSchoolsPage() {
+  await requireAdmin();
   const db = supabaseAdmin();
 
   const { data: locations } = await db

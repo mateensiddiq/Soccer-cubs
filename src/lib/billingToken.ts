@@ -45,6 +45,11 @@ export function verifyBillingToken(token: string): string | null {
   }
 }
 
+/** Matches an email regardless of capitals, without `_` acting as a wildcard. */
+export function exactIlike(email: string): string {
+  return email.replace(/[\\%_]/g, "\\$&");
+}
+
 // Each kid's signup can create its own Stripe customer for the same parent.
 // The emailed link proves they own that email, so it covers every customer
 // under it; otherwise siblings signed up separately can't be frozen or cancelled.
@@ -62,7 +67,7 @@ export async function verifyBillingTokenCustomers(token: string): Promise<string
   const { data } = await db
     .from("enrollments")
     .select("stripe_customer_id")
-    .eq("parent_email", own.parent_email)
+    .ilike("parent_email", exactIlike(own.parent_email))
     .not("stripe_customer_id", "is", null);
   return [...new Set([customerId, ...(data ?? []).map((r) => r.stripe_customer_id as string)])];
 }

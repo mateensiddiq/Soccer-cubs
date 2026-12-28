@@ -24,6 +24,10 @@ Homebrew while building this).
    `supabase/schema.sql` from this project, copy its entire contents,
    paste into the SQL editor, and click **Run**. This creates the three
    tables the site needs: `locations`, `enrollments`, `inquiries`.
+   If your database already existed, instead run any newer files in
+   `supabase/migrations`, in number order. `006_add_rate_limits.sql` turns on
+   the limits that stop bots guessing the admin password or spamming forms;
+   until it's run, the site works but without those limits.
 5. (Optional, for testing only) Do the same with
    `supabase/seed-example.sql` to add two fake example daycare locations
    so you can click through the site before you have real ones. Delete

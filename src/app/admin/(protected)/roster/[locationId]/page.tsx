@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { requireAdmin } from "@/lib/adminAuth";
 import { supabaseAdmin } from "@/lib/supabase";
 import {
   currentAndUpcomingSessions,
@@ -45,6 +46,7 @@ export default async function RosterLocationPage({
 }: {
   params: Promise<{ locationId: string }>;
 }) {
+  await requireAdmin();
   const { locationId } = await params;
   const db = supabaseAdmin();
 

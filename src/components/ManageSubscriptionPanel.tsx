@@ -9,6 +9,7 @@ export type Membership = {
   customerId: string;
   childName: string;
   locationName: string;
+  endsLabel: string | null;
   isFrozen: boolean;
   resumesAtLabel: string | null;
   nextBillingLabel: string | null;
@@ -113,7 +114,11 @@ export default function ManageSubscriptionPanel({
           <p className="font-heading font-bold text-lg text-brown">{m.childName}</p>
           <p className="text-sm text-brown-soft">{m.locationName}</p>
 
-          {m.isFrozen ? (
+          {m.endsLabel ? (
+            <p className="mt-4 bg-yellow-soft rounded-2xl p-4 text-sm font-semibold text-brown">
+              Cancelled. This membership stays active through {m.endsLabel}, then ends.
+            </p>
+          ) : m.isFrozen ? (
             <div className="mt-4 bg-yellow-soft rounded-2xl p-4">
               <p className="text-sm font-semibold text-brown">
                 Frozen: billing resumes {m.resumesAtLabel}.

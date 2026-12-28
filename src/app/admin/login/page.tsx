@@ -7,13 +7,22 @@ import {
   checkAdminPassword,
   createAdminSessionToken,
 } from "@/lib/adminAuth";
+import { clientIp, TOO_MANY_REQUESTS, withinRateLimit } from "@/lib/rateLimit";
 
 async function login(formData: FormData) {
   "use server";
 
   const password = String(formData.get("password") ?? "");
 
+  // Per device first, then overall, so guesses spread across many
+  // addresses still run out.
+  const allowed =
+    (await withinRateLimit("login-ip", await clientIp(), 5, 60 * 60)) &&
+    (await withinRateLimit("login-all", "all", 100, 24 * 60 * 60));
+  if (!allowed) redirect("/admin/login?error=limit");
+
   if (!checkAdminPassword(password)) {
+    console.warn("Failed admin login attempt");
     // Deliberate delay on a wrong guess — with a short password, this is
     // what keeps an automated script from brute-forcing it quickly.
     await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -60,7 +69,7 @@ export default async function AdminLoginPage({
           />
           {error && (
             <p className="text-sm font-semibold text-orange-dark">
-              Incorrect password. Try again.
+              {error === "limit" ? TOO_MANY_REQUESTS : "Incorrect password. Try again."}
             </p>
           )}
           <Button type="submit" variant="primary" className="w-full">

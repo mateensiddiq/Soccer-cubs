@@ -2,7 +2,8 @@ import Stripe from "stripe";
 import { after } from "next/server";
 import { getStripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabase";
-import { sendOwnerNotification, sendParentEmail } from "@/lib/email";
+import { escapeHtml, sendOwnerNotification, sendParentEmail } from "@/lib/email";
+import { siteUrl } from "@/lib/siteUrl";
 import { computeMonthlyBillingPlan } from "@/lib/monthlyBilling";
 import { buildWelcomeEmail } from "@/lib/emailTemplates";
 import { easternDateParts, formatDate } from "@/lib/easternTime";
@@ -57,7 +58,9 @@ export async function POST(request: Request) {
       const enrollmentId = session.metadata?.enrollment_id ?? session.client_reference_id;
       if (!enrollmentId) break;
 
-      const { data: enrollment } = await db
+      // Only a pending sign-up can be activated: Stripe may deliver the same
+      // event twice, which must not resend emails or revive a canceled kid.
+      const { data: enrollment, error } = await db
         .from("enrollments")
         .update({
           stripe_customer_id: session.customer as string,
@@ -65,10 +68,17 @@ export async function POST(request: Request) {
           status: "active",
         })
         .eq("id", enrollmentId)
+        .eq("status", "pending")
         .select(
           "child_name, parent_name, parent_email, location_id, is_full_year, created_at, locations(name, first_billing_date, monthly_price_cents), sessions(name), class_groups(label)"
         )
-        .single();
+        .maybeSingle();
+
+      if (error) {
+        // A non-200 makes Stripe retry, so a paid sign-up is never lost.
+        console.error("Failed to activate enrollment", error.message);
+        return Response.json({ error: "Could not save enrollment." }, { status: 500 });
+      }
 
       if (enrollment) {
         const enrollmentWithRelations = enrollment as unknown as {
@@ -78,8 +88,7 @@ export async function POST(request: Request) {
         };
         const locationName = enrollmentWithRelations.locations?.name ?? "your daycare";
         const groupLabel = enrollmentWithRelations.class_groups?.label;
-        const origin = request.headers.get("origin") ?? new URL(request.url).origin;
-        const billingUrl = `${origin}/billing`;
+        const billingUrl = `${siteUrl()}/billing`;
         const billingNote = enrollmentWithRelations.locations
           ? computeMonthlyBillingPlan(
               enrollmentWithRelations.locations,
@@ -109,8 +118,8 @@ export async function POST(request: Request) {
               enrollment.parent_email,
               "You're signed up for Soccer Cubs! ⚽",
               `
-                <p>Hi ${enrollment.parent_name},</p>
-                <p>${enrollment.child_name} is officially enrolled in Soccer Cubs at ${locationName}${enrollmentDetail}${groupLabel ? ` (${groupLabel})` : ""}! We can't wait to see them on the field.</p>
+                <p>Hi ${escapeHtml(enrollment.parent_name)},</p>
+                <p>${escapeHtml(enrollment.child_name)} is officially enrolled in Soccer Cubs at ${locationName}${enrollmentDetail}${groupLabel ? ` (${groupLabel})` : ""}! We can't wait to see them on the field.</p>
                 ${billingNote ? `<p><strong>${billingNote}</strong></p>` : ""}
                 ${
                   isRecurring
@@ -130,6 +139,11 @@ export async function POST(request: Request) {
               locationName,
             });
             await sendParentEmail(enrollment.parent_email, welcomeEmail.subject, welcomeEmail.html);
+            // Stops the daily cron from sending the same email again.
+            await db
+              .from("enrollments")
+              .update({ welcome_email_sent_at: new Date().toISOString() })
+              .eq("id", enrollmentId);
           } catch (err) {
             console.error("Failed to send welcome email", err);
           }
@@ -137,8 +151,8 @@ export async function POST(request: Request) {
           try {
             await sendOwnerNotification(
               `New signup: ${enrollment.child_name}`,
-              `<p><strong>${enrollment.child_name}</strong> just enrolled at <strong>${locationName}</strong>${groupLabel ? ` (${groupLabel})` : ""}.</p>
-               <p>Parent: ${enrollment.parent_name} (${enrollment.parent_email})</p>`
+              `<p><strong>${escapeHtml(enrollment.child_name)}</strong> just enrolled at <strong>${locationName}</strong>${groupLabel ? ` (${groupLabel})` : ""}.</p>
+               <p>Parent: ${escapeHtml(enrollment.parent_name)} (${escapeHtml(enrollment.parent_email)})</p>`
             );
           } catch (err) {
             console.error("Failed to send owner notification email", err);
@@ -167,8 +181,8 @@ export async function POST(request: Request) {
           try {
             await sendOwnerNotification(
               `Subscription canceled: ${enrollment.child_name}`,
-              `<p><strong>${enrollment.child_name}</strong>'s Soccer Cubs membership at <strong>${locationName}</strong> was just canceled.</p>
-               <p>Parent: ${enrollment.parent_name} (${enrollment.parent_email})</p>`
+              `<p><strong>${escapeHtml(enrollment.child_name)}</strong>'s Soccer Cubs membership at <strong>${locationName}</strong> was just canceled.</p>
+               <p>Parent: ${escapeHtml(enrollment.parent_name)} (${escapeHtml(enrollment.parent_email)})</p>`
             );
           } catch (err) {
             console.error("Failed to send subscription-canceled owner notification", err);
@@ -220,9 +234,9 @@ export async function POST(request: Request) {
             try {
               await sendOwnerNotification(
                 `Subscription canceling: ${enrollment.child_name}`,
-                `<p><strong>${enrollment.child_name}</strong>'s Soccer Cubs membership at <strong>${locationName}</strong> was just canceled by the parent.</p>
+                `<p><strong>${escapeHtml(enrollment.child_name)}</strong>'s Soccer Cubs membership at <strong>${locationName}</strong> was just canceled by the parent.</p>
                  <p>It'll stay active through <strong>${formatDate(endDateIso)}</strong>, then end.</p>
-                 <p>Parent: ${enrollment.parent_name} (${enrollment.parent_email})</p>`
+                 <p>Parent: ${escapeHtml(enrollment.parent_name)} (${escapeHtml(enrollment.parent_email)})</p>`
               );
             } catch (err) {
               console.error("Failed to send subscription-canceling owner notification", err);

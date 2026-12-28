@@ -45,3 +45,13 @@ export async function sendParentEmail(to: string, subject: string, html: string)
   });
   if (error) throw new Error(`Resend error: ${error.message}`);
 }
+
+/** Escape anything a visitor typed before putting it in an email's HTML. */
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}

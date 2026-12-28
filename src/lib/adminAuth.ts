@@ -1,5 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 
 const SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000; // 90 days
 export const ADMIN_SESSION_COOKIE = "admin_session";
@@ -13,7 +15,10 @@ function getSecret() {
 }
 
 function sign(payload: string) {
-  return createHmac("sha256", getSecret()).update(payload).digest("base64url");
+  // The password is part of the key, so changing it logs out every device.
+  return createHmac("sha256", `${getSecret()}:${process.env.ADMIN_PASSWORD}`)
+    .update(payload)
+    .digest("base64url");
 }
 
 export function checkAdminPassword(password: string): boolean {
@@ -49,4 +54,10 @@ export function verifyAdminSessionToken(token: string | undefined): boolean {
   } catch {
     return false;
   }
+}
+
+/** Call at the top of every admin page: a layout check alone can be skipped. */
+export async function requireAdmin(): Promise<void> {
+  const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
+  if (!verifyAdminSessionToken(token)) redirect("/admin/login");
 }

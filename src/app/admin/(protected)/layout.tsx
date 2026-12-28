@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import Container from "@/components/Container";
-import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/adminAuth";
+import { ADMIN_SESSION_COOKIE, requireAdmin } from "@/lib/adminAuth";
 
 async function logout() {
   "use server";
@@ -16,12 +16,7 @@ export default async function ProtectedAdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
-
-  if (!verifyAdminSessionToken(token)) {
-    redirect("/admin/login");
-  }
+  await requireAdmin();
 
   return (
     <div className="min-h-screen bg-cream">

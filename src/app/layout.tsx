@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Baloo_2, Nunito } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import SiteAnalytics from "@/components/SiteAnalytics";
 import "./globals.css";
 
 const baloo = Baloo_2({
@@ -38,7 +38,7 @@ export default function RootLayout({
         <Header />
         <main className="flex-1">{children}</main>
         <Footer />
-        <Analytics />
+        <SiteAnalytics />
       </body>
     </html>
   );
