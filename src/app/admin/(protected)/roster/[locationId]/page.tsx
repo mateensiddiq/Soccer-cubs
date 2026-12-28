@@ -33,6 +33,8 @@ type EnrollmentRow = {
   class_group_id: string | null;
   session_id: string | null;
   is_full_year: boolean;
+  paused_until: string | null;
+  cancel_at: string | null;
 };
 
 type Category = {
@@ -63,7 +65,7 @@ export default async function RosterLocationPage({
       db
         .from("enrollments")
         .select(
-          "id, child_name, child_dob, status, class_group_id, session_id, is_full_year",
+          "id, child_name, child_dob, status, class_group_id, session_id, is_full_year, paused_until, cancel_at",
         )
         .eq("location_id", locationId)
         .in("status", ["active", "past_due"])
@@ -152,33 +154,33 @@ export default async function RosterLocationPage({
     <div>
       <Link
         href="/admin/roster"
-        className="text-sm font-semibold text-brown-soft hover:text-orange"
+        className="inline-flex min-h-11 items-center text-sm font-semibold text-chalk/80 hover:text-chalk"
       >
         ← All Schools
       </Link>
-      <h1 className="mt-2 font-heading font-extrabold text-2xl text-brown">
+      <h1 className="mt-2 text-3xl font-medium">
         {location.name}
       </h1>
-      <p className="mt-1 text-sm text-brown-soft">{summary}</p>
+      <p className="mt-1 text-sm text-chalk/75">{summary}</p>
 
-      <div className="mt-6 space-y-8">
+      <div className="mt-6 space-y-4">
         {allEnrollments.length === 0 && (
-          <p className="text-sm text-brown-soft">No active players yet.</p>
+          <p className="text-sm text-chalk/75">No active players yet.</p>
         )}
         {allEnrollments.length > 0 &&
           categories.map((category) => (
-            <div key={category.key}>
+            <section key={category.key} className="glass rounded-3xl p-5">
               {category.label && (
-                <h2 className="font-heading font-bold text-brown mb-3 flex items-center gap-2">
+                <h2 className="font-semibold mb-3 flex items-center gap-2">
                   {category.label}
-                  <span className="text-xs font-semibold text-brown-soft bg-cream-dark rounded-full px-2 py-0.5">
+                  <span className="text-xs font-semibold text-chalk bg-white/12 rounded-full px-2 py-0.5">
                     {category.enrollments.length}
                   </span>
                 </h2>
               )}
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {category.enrollments.length === 0 ? (
-                  <p className="text-sm text-brown-soft">
+                  <p className="text-sm text-chalk/75">
                     No one signed up here yet.
                   </p>
                 ) : (
@@ -186,24 +188,34 @@ export default async function RosterLocationPage({
                     <Link
                       key={e.id}
                       href={`/admin/roster/${locationId}/${e.id}`}
-                      className="flex items-center justify-between bg-white rounded-2xl px-5 py-4 border-2 border-brown/10 shadow-sm hover:border-orange/40 transition-colors"
+                      className="glass-row flex items-center justify-between gap-3 rounded-2xl px-4 py-3"
                     >
                       <div>
-                        <p className="font-heading font-bold text-brown">
+                        <p className="font-semibold">
                           {e.child_name}
                         </p>
-                        <p className="text-sm text-brown-soft">
+                        <p className="text-sm text-chalk/75">
                           {formatAge(e.child_dob)}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap justify-end gap-2">
                         {e.is_full_year && (
-                          <span className="text-xs font-semibold text-brown-soft bg-cream-dark rounded-full px-3 py-1">
+                          <span className="text-xs font-semibold text-chalk bg-white/12 rounded-full px-3 py-1">
                             Remaining Sessions
                           </span>
                         )}
+                        {e.paused_until && new Date(e.paused_until) > new Date() && (
+                          <span className="text-xs font-bold text-night bg-sun rounded-full px-3 py-1">
+                            Paused
+                          </span>
+                        )}
+                        {e.cancel_at && (
+                          <span className="text-xs font-bold text-night bg-flare rounded-full px-3 py-1">
+                            Leaving
+                          </span>
+                        )}
                         {e.status === "past_due" && (
-                          <span className="text-xs font-bold text-white bg-orange-dark rounded-full px-3 py-1">
+                          <span className="text-xs font-bold text-night bg-flare rounded-full px-3 py-1">
                             Past Due
                           </span>
                         )}
@@ -212,7 +224,7 @@ export default async function RosterLocationPage({
                   ))
                 )}
               </div>
-            </div>
+            </section>
           ))}
       </div>
     </div>

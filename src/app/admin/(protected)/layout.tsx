@@ -1,7 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import Link from "next/link";
-import Container from "@/components/Container";
+import AdminNav from "@/components/admin/AdminNav";
 import { ADMIN_SESSION_COOKIE, requireAdmin } from "@/lib/adminAuth";
 
 async function logout() {
@@ -19,23 +18,19 @@ export default async function ProtectedAdminLayout({
   await requireAdmin();
 
   return (
-    <div className="min-h-screen bg-cream">
-      <header className="bg-white border-b-2 border-brown/10">
-        <Container className="flex items-center justify-between py-3">
-          <Link href="/admin/roster" className="font-heading font-extrabold text-lg text-brown">
-            Soccer Cubs Roster
-          </Link>
-          <form action={logout}>
-            <button
-              type="submit"
-              className="text-sm font-semibold text-brown-soft hover:text-orange"
-            >
-              Log out
-            </button>
-          </form>
-        </Container>
-      </header>
-      <Container className="py-8">{children}</Container>
-    </div>
+    <>
+      <AdminNav />
+      <div className="mx-auto max-w-6xl px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-32 md:pl-32 md:pr-8 md:pt-10 md:pb-12">
+        {children}
+        <form action={logout} className="mt-10 text-center md:text-left">
+          <button
+            type="submit"
+            className="min-h-11 rounded-full px-4 text-sm font-semibold text-chalk/70 hover:text-chalk cursor-pointer"
+          >
+            Log out
+          </button>
+        </form>
+      </div>
+    </>
   );
 }

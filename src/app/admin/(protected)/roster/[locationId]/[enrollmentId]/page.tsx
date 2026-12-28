@@ -24,8 +24,8 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   if (!value) return null;
   return (
     <div>
-      <p className="text-xs font-bold uppercase tracking-wide text-brown-soft">{label}</p>
-      <p className="text-brown">{value}</p>
+      <p className="text-sm text-chalk/70">{label}</p>
+      <p >{value}</p>
     </div>
   );
 }
@@ -60,24 +60,24 @@ export default async function PlayerDetailPage({
     <div>
       <Link
         href={`/admin/roster/${locationId}`}
-        className="text-sm font-semibold text-brown-soft hover:text-orange"
+        className="inline-flex min-h-11 items-center text-sm font-semibold text-chalk/80 hover:text-chalk"
       >
         ← {withRelations.locations?.name ?? "Back"}
       </Link>
 
-      <h1 className="mt-2 font-heading font-extrabold text-2xl text-brown">
+      <h1 className="mt-2 text-3xl font-medium">
         {enrollment.child_name}
       </h1>
-      <p className="mt-1 text-sm text-brown-soft">
+      <p className="mt-1 text-sm text-chalk/75">
         {formatAge(enrollment.child_dob)} old
         {enrollment.status === "past_due" && (
-          <span className="ml-2 text-xs font-bold text-white bg-orange-dark rounded-full px-3 py-1">
+          <span className="ml-2 text-xs font-bold text-night bg-flare rounded-full px-3 py-1">
             Past Due
           </span>
         )}
       </p>
 
-      <div className="mt-6 bg-white rounded-2xl p-6 border-2 border-brown/10 shadow-sm space-y-5">
+      <div className="glass mt-6 rounded-3xl p-6 space-y-5">
         <div className="grid sm:grid-cols-2 gap-4">
           <Field label="Date of Birth" value={enrollment.child_dob} />
           <Field
@@ -101,14 +101,14 @@ export default async function PlayerDetailPage({
 
         <Field label="Notes" value={enrollment.notes} />
 
-        <div className="pt-4 border-t border-brown/10">
-          <p className="font-heading font-bold text-brown mb-2">Parent #1</p>
+        <div className="pt-4 border-t border-white/10">
+          <p className="font-semibold mb-2">Parent #1</p>
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Name" value={enrollment.parent_name} />
             <Field
               label="Email"
               value={
-                <a href={`mailto:${enrollment.parent_email}`} className="text-orange underline">
+                <a href={`mailto:${enrollment.parent_email}`} className="inline-flex min-h-11 items-center text-sun underline underline-offset-4">
                   {enrollment.parent_email}
                 </a>
               }
@@ -117,7 +117,7 @@ export default async function PlayerDetailPage({
               label="Phone"
               value={
                 enrollment.parent_phone && (
-                  <a href={`tel:${enrollment.parent_phone}`} className="text-orange underline">
+                  <a href={`tel:${enrollment.parent_phone}`} className="inline-flex min-h-11 items-center text-sun underline underline-offset-4">
                     {enrollment.parent_phone}
                   </a>
                 )
@@ -127,15 +127,15 @@ export default async function PlayerDetailPage({
         </div>
 
         {(enrollment.parent2_name || enrollment.parent2_phone) && (
-          <div className="pt-4 border-t border-brown/10">
-            <p className="font-heading font-bold text-brown mb-2">Parent #2</p>
+          <div className="pt-4 border-t border-white/10">
+            <p className="font-semibold mb-2">Parent #2</p>
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Name" value={enrollment.parent2_name} />
               <Field
                 label="Phone"
                 value={
                   enrollment.parent2_phone && (
-                    <a href={`tel:${enrollment.parent2_phone}`} className="text-orange underline">
+                    <a href={`tel:${enrollment.parent2_phone}`} className="inline-flex min-h-11 items-center text-sun underline underline-offset-4">
                       {enrollment.parent2_phone}
                     </a>
                   )
@@ -145,15 +145,15 @@ export default async function PlayerDetailPage({
           </div>
         )}
 
-        <div className="pt-4 border-t border-brown/10">
-          <p className="font-heading font-bold text-brown mb-2">Emergency Contact #1</p>
+        <div className="pt-4 border-t border-white/10">
+          <p className="font-semibold mb-2">Emergency Contact #1</p>
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Name" value={enrollment.emergency1_name} />
             <Field
               label="Phone"
               value={
                 enrollment.emergency1_phone && (
-                  <a href={`tel:${enrollment.emergency1_phone}`} className="text-orange underline">
+                  <a href={`tel:${enrollment.emergency1_phone}`} className="inline-flex min-h-11 items-center text-sun underline underline-offset-4">
                     {enrollment.emergency1_phone}
                   </a>
                 )
@@ -163,15 +163,15 @@ export default async function PlayerDetailPage({
         </div>
 
         {(enrollment.emergency2_name || enrollment.emergency2_phone) && (
-          <div className="pt-4 border-t border-brown/10">
-            <p className="font-heading font-bold text-brown mb-2">Emergency Contact #2</p>
+          <div className="pt-4 border-t border-white/10">
+            <p className="font-semibold mb-2">Emergency Contact #2</p>
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Name" value={enrollment.emergency2_name} />
               <Field
                 label="Phone"
                 value={
                   enrollment.emergency2_phone && (
-                    <a href={`tel:${enrollment.emergency2_phone}`} className="text-orange underline">
+                    <a href={`tel:${enrollment.emergency2_phone}`} className="inline-flex min-h-11 items-center text-sun underline underline-offset-4">
                       {enrollment.emergency2_phone}
                     </a>
                   )

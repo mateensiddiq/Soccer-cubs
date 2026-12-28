@@ -67,6 +67,9 @@ export type Enrollment = {
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
   status: "pending" | "active" | "canceled" | "past_due";
+  paused_until: string | null;
+  cancel_at: string | null;
+  canceled_at: string | null;
   created_at: string;
 };
 
@@ -80,5 +83,15 @@ export type Inquiry = {
   phone: string | null;
   event_date: string | null;
   message: string | null;
+  created_at: string;
+};
+
+export type Alert = {
+  id: string;
+  enrollment_id: string;
+  kind: "canceled" | "paused" | "payment_failed";
+  effective_at: string | null;
+  stripe_event_id: string | null;
+  handled_at: string | null;
   created_at: string;
 };

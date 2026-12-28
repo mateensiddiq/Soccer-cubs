@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "stripe:sync": "node --env-file=.env.local scripts/sync-stripe-prices.mjs"
+    "stripe:sync": "node --env-file=.env.local scripts/sync-stripe-prices.mjs",
+    "test": "node --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

@@ -1,7 +1,6 @@
+import Image from "next/image";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { Button } from "@/components/Button";
-import { TextField } from "@/components/FormField";
 import {
   ADMIN_SESSION_COOKIE,
   checkAdminPassword,
@@ -38,7 +37,7 @@ async function login(formData: FormData) {
     path: "/",
   });
 
-  redirect("/admin/roster");
+  redirect("/admin");
 }
 
 export default async function AdminLoginPage({
@@ -49,32 +48,43 @@ export default async function AdminLoginPage({
   const { error } = await searchParams;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-cream px-4">
-      <div className="w-full max-w-sm bg-white rounded-3xl border-2 border-brown/10 shadow-sm p-8">
-        <h1 className="font-heading font-extrabold text-2xl text-brown text-center">
-          Soccer Cubs Roster
-        </h1>
-        <p className="mt-1 text-sm text-brown-soft text-center">
-          Coach login
-        </p>
+    <div className="flex min-h-dvh items-center justify-center px-4">
+      <div className="glass w-full max-w-sm rounded-[2rem] p-8">
+        <Image
+          src="/images/brand/cub.png"
+          alt=""
+          width={88}
+          height={88}
+          className="mx-auto"
+          priority
+        />
+        <h1 className="mt-4 text-center text-2xl font-medium">Welcome back, Coach</h1>
 
-        <form action={login} className="mt-6 space-y-4">
-          <TextField
+        <form action={login} className="mt-7">
+          <label htmlFor="password" className="block text-sm font-semibold">
+            Password
+          </label>
+          <input
             id="password"
             name="password"
             type="password"
-            label="Password"
+            autoComplete="current-password"
             required
             autoFocus
+            aria-describedby={error ? "login-error" : undefined}
+            className="mt-2 min-h-13 w-full rounded-2xl border border-white/25 bg-night/60 px-4 text-base text-chalk"
           />
           {error && (
-            <p className="text-sm font-semibold text-orange-dark">
+            <p id="login-error" role="alert" className="mt-3 text-sm font-semibold text-flare">
               {error === "limit" ? TOO_MANY_REQUESTS : "Incorrect password. Try again."}
             </p>
           )}
-          <Button type="submit" variant="primary" className="w-full">
-            Log In
-          </Button>
+          <button
+            type="submit"
+            className="mt-5 min-h-13 w-full rounded-full bg-sun font-bold text-night transition-transform active:scale-[0.98] cursor-pointer"
+          >
+            Log in
+          </button>
         </form>
       </div>
     </div>

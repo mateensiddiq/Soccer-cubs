@@ -1,0 +1,81 @@
+/* The admin hub's glass look. Unlayered, so keep spacing out of here and
+   leave it to utilities on each element. */
+html:has(.admin),
+html:has(.admin) body {
+  background: var(--color-night);
+  scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+}
+
+.admin {
+  color: var(--color-chalk);
+  color-scheme: dark;
+  font-family: var(--font-manrope), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.admin :is(h1, h2, h3) {
+  font-family: inherit;
+  letter-spacing: -0.02em;
+}
+
+.admin :focus-visible {
+  outline: 2px solid var(--color-sun);
+  outline-offset: 3px;
+  border-radius: inherit;
+}
+
+/* Fixed separately so it never repaints while the glass scrolls over it. */
+.admin-scene {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(rgb(20 24 29 / 0.05), rgb(20 24 29 / 0.55)),
+    url("/admin-app/pitch.svg") 18% center / cover;
+}
+
+.glass {
+  background: linear-gradient(rgb(38 46 56 / 0.62), rgb(20 24 29 / 0.72));
+  border: 1px solid rgb(255 255 255 / 0.11);
+  box-shadow: 0 24px 48px -28px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.07);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  backdrop-filter: blur(22px) saturate(1.3);
+}
+
+.glass-row {
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid rgb(255 255 255 / 0.09);
+  transition: background-color 0.18s, transform 0.18s;
+}
+a.glass-row:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+a.glass-row:active {
+  transform: scale(0.985);
+}
+
+.skeleton {
+  background: rgb(255 255 255 / 0.1);
+  animation: skeleton 1.4s ease-in-out infinite alternate;
+}
+@keyframes skeleton {
+  to {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: #1d232b;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+  .glass-row {
+    transition: none;
+  }
+}

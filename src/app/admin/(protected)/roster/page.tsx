@@ -42,22 +42,22 @@ export default async function RosterSchoolsPage() {
 
   return (
     <div>
-      <h1 className="font-heading font-extrabold text-2xl text-brown">Schools</h1>
+      <h1 className="text-3xl font-medium">Roster</h1>
       <div className="mt-6 space-y-3">
         {(locations ?? []).map((location) => (
           <Link
             key={location.id}
             href={`/admin/roster/${location.id}`}
-            className="block bg-white rounded-2xl p-5 border-2 border-brown/10 shadow-sm hover:border-orange/40 transition-colors"
+            className="glass block rounded-3xl p-5 transition-transform active:scale-[0.985]"
           >
             <div className="flex items-center justify-between">
               <div>
-                <p className="font-heading font-bold text-lg text-brown">{location.name}</p>
+                <p className="font-semibold text-lg">{location.name}</p>
                 {location.address && (
-                  <p className="text-sm text-brown-soft">{location.address}</p>
+                  <p className="text-sm text-chalk/75">{location.address}</p>
                 )}
               </div>
-              <span className="font-heading font-extrabold text-2xl text-orange">
+              <span className="text-4xl font-extralight">
                 {counts.get(location.id) ?? 0}
               </span>
             </div>

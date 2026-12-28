@@ -204,3 +204,21 @@ your browser — no code required:
    the project set up.
 5. To temporarily hide a location from sign-up without deleting it,
    uncheck `active`.
+
+---
+
+## Admin hub (`/admin`)
+
+**Before publishing it:** run `supabase/migrations/007_add_alerts.sql` in the
+live project's SQL Editor. The Stripe webhook saves pauses and cancellations
+to columns that file adds. Freezes from before then are filled in by a daily
+job at about 4-5am Eastern.
+
+**Add it to your iPhone:** open `https://www.joinsoccercubs.com/admin` in
+Safari, tap **Share**, then **Add to Home Screen**. Open it from the new icon
+and log in once; it stays logged in for 90 days.
+
+**Test database:** `npm run dev` uses the "Soccer Cubs Test" project, with
+made-up kids, because `.env.development.local` overrides the live keys. To
+rebuild it from scratch, run `supabase/schema.sql` and then
+`supabase/seed-test.sql` in that project.

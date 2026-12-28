@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2430"/><stop offset=".55" stop-color="#3a4757"/><stop offset=".85" stop-color="#7d6a57"/><stop offset="1" stop-color="#b98a4e"/></linearGradient>
+<linearGradient id="grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d5a41"/><stop offset=".45" stop-color="#24382b"/><stop offset="1" stop-color="#121a17"/></linearGradient>
+<radialGradient id="lamp"><stop offset="0" stop-color="#ffc72c" stop-opacity=".6"/><stop offset="1" stop-color="#ffc72c" stop-opacity="0"/></radialGradient>
+<filter id="soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3"/></filter>
+<filter id="far" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="7"/></filter>
+</defs>
+<rect width="1600" height="620" fill="url(#sky)"/>
+<path filter="url(#far)" fill="#1a231f" d="M-40 590V520q60-50 130-22 40-70 120-44 60-52 130-6 80-34 140 14 90-40 160-8 60-62 150-24 70-44 150-2 80-54 160-6 70-40 140 4 90-50 170-4 60-26 150 12V600z"/>
+<rect y="580" width="1600" height="420" fill="url(#grass)"/>
+<g fill="#4c6d4d" opacity=".28"><path d="M690 580h70L560 1000H330zM840 580h70l360 420h-250zM550 580h70L60 1000h-300zM980 580h70l790 420h-300z"/></g>
+<g fill="none" stroke="#f5f3ec" stroke-width="5" opacity=".5" filter="url(#soft)"><path d="M-20 640H1620M800 640v380"/><ellipse cx="800" cy="800" rx="330" ry="84"/></g>
+<circle cx="250" cy="165" r="330" fill="url(#lamp)" opacity=".75"/><circle cx="1370" cy="205" r="290" fill="url(#lamp)" opacity=".65"/>
+</svg>

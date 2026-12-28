@@ -37,6 +37,12 @@
   --color-green-soft: var(--color-green-soft);
   --color-pink: var(--color-pink);
 
+  /* Admin hub only. */
+  --color-night: #14181d;
+  --color-chalk: #f5f3ec;
+  --color-sun: #ffc72c;
+  --color-flare: #ffa58a;
+
   --font-heading: var(--font-baloo);
   --font-sans: var(--font-nunito);
 

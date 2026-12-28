@@ -7,6 +7,8 @@ import { siteUrl } from "@/lib/siteUrl";
 import { computeMonthlyBillingPlan } from "@/lib/monthlyBilling";
 import { buildWelcomeEmail } from "@/lib/emailTemplates";
 import { easternDateParts, formatDate } from "@/lib/easternTime";
+import { enrollmentFieldsFrom } from "@/lib/subscriptionSync";
+import type { Alert } from "@/types/database";
 
 // Live and test mode each sign with their own secret, even though both send
 // to this same URL. STRIPE_WEBHOOK_SECRET_TEST is optional — set it to also
@@ -16,6 +18,28 @@ function getWebhookSecrets(): string[] {
   return [process.env.STRIPE_WEBHOOK_SECRET, process.env.STRIPE_WEBHOOK_SECRET_TEST].filter(
     (secret): secret is string => Boolean(secret)
   );
+}
+
+// Puts a parent on the admin home screen's follow-up list. Keyed by event so
+// a repeat delivery from Stripe never lists the same thing twice.
+async function addAlert(
+  eventId: string,
+  enrollmentId: string,
+  kind: Alert["kind"],
+  effectiveAt: string | null = null
+) {
+  const { error } = await supabaseAdmin()
+    .from("alerts")
+    .upsert(
+      {
+        enrollment_id: enrollmentId,
+        kind,
+        effective_at: effectiveAt,
+        stripe_event_id: `${eventId}:${kind}`,
+      },
+      { onConflict: "stripe_event_id", ignoreDuplicates: true }
+    );
+  if (error) console.error("Failed to save alert", error.message);
 }
 
 export async function POST(request: Request) {
@@ -166,12 +190,16 @@ export async function POST(request: Request) {
       const subscription = event.data.object as Stripe.Subscription;
       const { data: enrollment } = await db
         .from("enrollments")
-        .update({ status: "canceled" })
+        .update({ status: "canceled", canceled_at: new Date().toISOString(), paused_until: null })
         .eq("stripe_subscription_id", subscription.id)
-        .select("child_name, parent_name, parent_email, locations(name)")
+        .select("id, child_name, parent_name, parent_email, cancel_at, locations(name)")
         .single();
 
       if (enrollment) {
+        // Already listed when the parent asked to cancel, unless it ended
+        // without notice (e.g. canceled by hand in Stripe).
+        if (!enrollment.cancel_at) await addAlert(event.id, enrollment.id, "canceled");
+
         const enrollmentWithLocation = enrollment as unknown as {
           locations?: { name?: string };
         };
@@ -194,13 +222,14 @@ export async function POST(request: Request) {
 
     case "customer.subscription.updated": {
       const subscription = event.data.object as Stripe.Subscription;
-      const status = subscription.status === "past_due" ? "past_due" : subscription.status === "active" ? "active" : null;
-      if (status) {
-        await db
-          .from("enrollments")
-          .update({ status })
-          .eq("stripe_subscription_id", subscription.id);
-      }
+      const fields = enrollmentFieldsFrom(subscription);
+      const { data: updated } = await db
+        .from("enrollments")
+        .update(fields)
+        .eq("stripe_subscription_id", subscription.id)
+        .neq("status", "canceled")
+        .select("id")
+        .maybeSingle();
 
       // A parent canceling just schedules the subscription to end at their
       // current period's close (cancel_at) — it doesn't delete the
@@ -212,6 +241,19 @@ export async function POST(request: Request) {
       const previousAttributes = event.data.previous_attributes as
         | Partial<Stripe.Subscription>
         | undefined;
+
+      if (updated && previousAttributes) {
+        if ("status" in previousAttributes && fields.status === "past_due") {
+          await addAlert(event.id, updated.id, "payment_failed");
+        }
+        if ("pause_collection" in previousAttributes && fields.paused_until) {
+          await addAlert(event.id, updated.id, "paused", fields.paused_until);
+        }
+        if ("cancel_at" in previousAttributes && fields.cancel_at) {
+          await addAlert(event.id, updated.id, "canceled", fields.cancel_at);
+        }
+      }
+
       const justScheduledCancellation =
         subscription.cancel_at != null && previousAttributes && "cancel_at" in previousAttributes;
 
