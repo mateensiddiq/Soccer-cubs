@@ -25,7 +25,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
       <p className="text-sm text-chalk/70">{label}</p>
-      <p >{value}</p>
+      <p className="wrap-anywhere">{value}</p>
     </div>
   );
 }
@@ -78,7 +78,7 @@ export default async function PlayerDetailPage({
       </p>
 
       <div className="glass mt-6 rounded-3xl p-6 space-y-5">
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="Date of Birth" value={enrollment.child_dob} />
           <Field
             label="Class"
@@ -103,7 +103,7 @@ export default async function PlayerDetailPage({
 
         <div className="pt-4 border-t border-white/10">
           <p className="font-semibold mb-2">Parent #1</p>
-          <div className="grid sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Name" value={enrollment.parent_name} />
             <Field
               label="Email"
@@ -129,7 +129,7 @@ export default async function PlayerDetailPage({
         {(enrollment.parent2_name || enrollment.parent2_phone) && (
           <div className="pt-4 border-t border-white/10">
             <p className="font-semibold mb-2">Parent #2</p>
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label="Name" value={enrollment.parent2_name} />
               <Field
                 label="Phone"
@@ -147,7 +147,7 @@ export default async function PlayerDetailPage({
 
         <div className="pt-4 border-t border-white/10">
           <p className="font-semibold mb-2">Emergency Contact #1</p>
-          <div className="grid sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Name" value={enrollment.emergency1_name} />
             <Field
               label="Phone"
@@ -165,7 +165,7 @@ export default async function PlayerDetailPage({
         {(enrollment.emergency2_name || enrollment.emergency2_phone) && (
           <div className="pt-4 border-t border-white/10">
             <p className="font-semibold mb-2">Emergency Contact #2</p>
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label="Name" value={enrollment.emergency2_name} />
               <Field
                 label="Phone"

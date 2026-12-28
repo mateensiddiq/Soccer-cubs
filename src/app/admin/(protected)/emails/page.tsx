@@ -25,7 +25,7 @@ export default async function EmailsPage() {
         </div>
       </div>
 
-      <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">
+      <div className="mt-6 grid items-start grid-cols-1 gap-4 lg:grid-cols-2">
         {drafts.length > 0 && (
           <section className="glass rounded-3xl p-5 sm:p-6">
             <h2 className="mb-4 text-lg font-semibold">Drafts</h2>

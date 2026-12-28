@@ -98,7 +98,7 @@ export default async function TemplatesPage({
         </p>
       )}
 
-      <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">
+      <div className="mt-6 grid items-start grid-cols-1 gap-4 lg:grid-cols-2">
         <section className="glass rounded-3xl p-5 sm:p-6">
           <h2 className="text-lg font-semibold">In every email</h2>
           <form action={saveEmailSettings} className="mt-4 space-y-4">

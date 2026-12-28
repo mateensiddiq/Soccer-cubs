@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import CopyButton from "@/components/admin/CopyButton";
 import { requireAdmin } from "@/lib/adminAuth";
 import { supabaseAdmin } from "@/lib/supabase";
 import {
@@ -42,6 +43,12 @@ type Category = {
   label: string | null;
   enrollments: EnrollmentRow[];
 };
+
+const isPaused = (e: EnrollmentRow) => e.paused_until !== null && new Date(e.paused_until) > new Date();
+
+/** For pasting into an email to the school. Paused kids aren't in class, so they're left out. */
+const namesOf = (enrollments: EnrollmentRow[]) =>
+  enrollments.filter((e) => !isPaused(e)).map((e) => e.child_name.trim());
 
 export default async function RosterLocationPage({
   params,
@@ -150,6 +157,16 @@ export default async function RosterLocationPage({
     categories = [{ key: "all", label: null, enrollments: allEnrollments }];
   }
 
+  // Sessions overlap, so each one gets its own button instead.
+  const allNames =
+    location.pricing_mode === "sessions"
+      ? ""
+      : categories
+          .map((c) => ({ label: c.label, names: namesOf(c.enrollments) }))
+          .filter((c) => c.names.length > 0)
+          .map((c) => [c.label, ...c.names].filter(Boolean).join("\n"))
+          .join("\n\n");
+
   return (
     <div>
       <Link
@@ -162,6 +179,11 @@ export default async function RosterLocationPage({
         {location.name}
       </h1>
       <p className="mt-1 text-sm text-chalk/75">{summary}</p>
+      {allNames && (
+        <div className="mt-4">
+          <CopyButton text={allNames}>Copy all names</CopyButton>
+        </div>
+      )}
 
       <div className="mt-6 space-y-4">
         {allEnrollments.length === 0 && (
@@ -171,12 +193,17 @@ export default async function RosterLocationPage({
           categories.map((category) => (
             <section key={category.key} className="glass rounded-3xl p-5">
               {category.label && (
-                <h2 className="font-semibold mb-3 flex items-center gap-2">
-                  {category.label}
-                  <span className="text-xs font-semibold text-chalk bg-white/12 rounded-full px-2 py-0.5">
-                    {category.enrollments.length}
-                  </span>
-                </h2>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-semibold flex items-center gap-2">
+                    {category.label}
+                    <span className="text-xs font-semibold text-chalk bg-white/12 rounded-full px-2 py-0.5">
+                      {category.enrollments.length}
+                    </span>
+                  </h2>
+                  {namesOf(category.enrollments).length > 0 && (
+                    <CopyButton text={namesOf(category.enrollments).join("\n")}>Copy names</CopyButton>
+                  )}
+                </div>
               )}
               <div className="space-y-2">
                 {category.enrollments.length === 0 ? (
@@ -204,7 +231,7 @@ export default async function RosterLocationPage({
                             Remaining Sessions
                           </span>
                         )}
-                        {e.paused_until && new Date(e.paused_until) > new Date() && (
+                        {isPaused(e) && (
                           <span className="text-xs font-bold text-night bg-sun rounded-full px-3 py-1">
                             Paused
                           </span>

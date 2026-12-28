@@ -1,6 +1,8 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase";
+import type Stripe from "stripe";
 import { getStripe } from "./stripe";
+import { SCHOOL_RATES, sessionsPaidFor, sumRevenue, type MoneyLine, type SchoolShare } from "./revenue";
 import { classesOn, type ClassSlot } from "./classDays";
 import { easternDateParts, easternMidnight } from "./easternTime";
 import { currentAndUpcomingSessions, isEnrollmentOnRoster, todayEasternIso } from "./sessionRoster";
@@ -131,16 +133,63 @@ export async function getHomeData() {
   };
 }
 
-/** This calendar month's Stripe payments and refunds, in cents. */
-export async function getMonthRevenue() {
-  let gross = 0;
-  let refunds = 0;
-  for await (const t of getStripe().balanceTransactions.list({
-    created: { gte: Math.floor(monthStart().getTime() / 1000) },
-    limit: 100,
-  })) {
-    if (t.type === "charge" || t.type === "payment") gross += t.amount;
-    if (t.type === "refund" || t.type === "payment_refund") refunds -= t.amount;
+/** Each paying family's Stripe customer, with what their school is owed. */
+async function schoolShares(): Promise<Map<string, SchoolShare>> {
+  const db = supabaseAdmin();
+  const [enrollments, sessions] = await Promise.all([
+    db
+      .from("enrollments")
+      .select("stripe_customer_id, location_id, is_full_year, created_at, locations(name)")
+      .not("stripe_customer_id", "is", null),
+    db.from("sessions").select("location_id, end_date"),
+  ]);
+  const error = enrollments.error ?? sessions.error;
+  if (error) throw new Error(`Couldn't load school shares: ${error.message}`);
+
+  const shares = new Map<string, SchoolShare>();
+  for (const e of enrollments.data ?? []) {
+    const school = (e.locations as unknown as { name: string }).name;
+    const rate = SCHOOL_RATES[school];
+    if (!rate) continue;
+    if ("percent" in rate) {
+      shares.set(e.stripe_customer_id, { school, percent: rate.percent });
+      continue;
+    }
+    const count = sessionsPaidFor(
+      e.is_full_year,
+      todayEasternIso(new Date(e.created_at)),
+      (sessions.data ?? []).filter((s) => s.location_id === e.location_id)
+    );
+    shares.set(e.stripe_customer_id, { school, cents: rate.perSessionCents * count });
   }
-  return { gross, refunds };
+  return shares;
+}
+
+/** This calendar month's Stripe money, after fees and what the schools are owed. */
+export async function getMonthRevenue() {
+  const lines: MoneyLine[] = [];
+  const [shares] = await Promise.all([
+    schoolShares(),
+    (async () => {
+      for await (const t of getStripe().balanceTransactions.list({
+        created: { gte: Math.floor(monthStart().getTime() / 1000) },
+        limit: 100,
+        expand: ["data.source.charge"],
+      })) {
+        // The payment itself, or the payment that a refund or dispute is about.
+        const source = t.source as Stripe.Charge | { charge?: Stripe.Charge } | null;
+        const charge =
+          source && "charge" in source ? source.charge : (source as Stripe.Charge | null);
+        const customer = charge?.customer ?? null;
+        lines.push({
+          type: t.type,
+          amount: t.amount,
+          fee: t.fee,
+          customer: typeof customer === "string" ? customer : (customer?.id ?? null),
+          chargeAmount: charge?.amount ?? null,
+        });
+      }
+    })(),
+  ]);
+  return sumRevenue(lines, shares);
 }

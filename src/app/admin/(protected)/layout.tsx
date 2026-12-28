@@ -20,7 +20,7 @@ export default async function ProtectedAdminLayout({
   return (
     <>
       <AdminNav />
-      <div className="mx-auto max-w-6xl px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-32 md:pl-32 md:pr-8 md:pt-10 md:pb-12">
+      <div className="mx-auto max-w-6xl pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(1.5rem,env(safe-area-inset-top))] pb-32 md:pl-[calc(7rem+max(1rem,env(safe-area-inset-left)))] md:pr-[max(2rem,env(safe-area-inset-right))] md:pt-10 md:pb-12">
         {children}
         <form action={logout} className="mt-10 text-center md:text-left">
           <button

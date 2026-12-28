@@ -79,15 +79,27 @@ async function Revenue() {
     );
   }
 
-  const { gross, refunds } = revenue;
+  const { paid, refunds, fees, schools, kept } = revenue;
+  const rows: [string, number][] = [
+    ["Parents paid", paid],
+    ["Refunds", -refunds],
+    ["Stripe fees", -fees],
+    ...schools.map((s): [string, number] => [`Owed to ${s.school}`, -s.cents]),
+  ];
   return (
     <>
-      <p className={`mt-4 ${bigNumber}`}>{dollars(gross)}</p>
-      <p className="mt-3 text-sm text-chalk/75">
-        {refunds > 0
-          ? `${dollars(refunds)} refunded, leaving ${dollars(gross - refunds)} before Stripe fees.`
-          : "No refunds. Before Stripe fees."}
-      </p>
+      <p className={`mt-4 ${bigNumber}`}>{dollars(Math.round(kept / 100) * 100)}</p>
+      <p className="mt-3 text-sm text-chalk/75">Yours after Stripe fees and what you owe schools.</p>
+      <dl className="mt-4 space-y-1.5 text-sm">
+        {rows
+          .filter(([label, cents]) => label === "Parents paid" || cents !== 0)
+          .map(([label, cents]) => (
+            <div key={label} className="flex justify-between gap-4">
+              <dt className="text-chalk/75">{label}</dt>
+              <dd>{dollars(cents)}</dd>
+            </div>
+          ))}
+      </dl>
     </>
   );
 }
@@ -124,7 +136,7 @@ export default async function AdminHomePage() {
         </p>
       )}
 
-      <div className="mt-7 grid gap-4 lg:grid-cols-12 lg:grid-rows-[auto_auto_auto_1fr]">
+      <div className="mt-7 grid grid-cols-1 gap-4 lg:grid-cols-12 lg:grid-rows-[auto_auto_auto_1fr]">
         <section className={`${card} lg:col-span-7`}>
           <h2 className={cardTitle}>
             {isToday

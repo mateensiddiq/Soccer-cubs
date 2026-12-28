@@ -248,5 +248,7 @@ Claude, never the parent list or photos.
 membership and payment emails. To add someone back at their request, delete
 their row from `email_optouts` in Supabase.
 
+**Your own copy:** every email you send also goes to `OWNER_NOTIFICATION_EMAIL`.
+
 **Practice copy:** with `npm run dev`, Send never emails parents. "Test to me"
 does send, to `OWNER_NOTIFICATION_EMAIL`.

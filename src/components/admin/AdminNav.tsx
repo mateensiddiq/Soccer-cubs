@@ -18,7 +18,7 @@ export default function AdminNav() {
   return (
     <nav
       aria-label="Admin"
-      className="glass fixed z-20 inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] rounded-3xl p-1.5 md:inset-x-auto md:inset-y-4 md:left-4 md:w-20 md:p-2"
+      className="glass fixed z-20 inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] rounded-3xl p-1.5 md:inset-x-auto md:inset-y-4 md:left-[max(1rem,env(safe-area-inset-left))] md:w-20 md:p-2"
     >
       <Image
         src="/images/brand/cub.png"

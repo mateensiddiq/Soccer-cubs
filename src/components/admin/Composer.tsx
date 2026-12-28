@@ -180,8 +180,8 @@ export default function Composer({
         </p>
       )}
 
-      <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">
-        <div className="grid min-w-0 gap-4">
+      <div className="mt-6 grid items-start grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-4">
           <section className={card}>
             <h2 className={cardTitle}>
               Going to <span className="text-sun">{familiesText}</span>
@@ -299,7 +299,7 @@ export default function Composer({
           </section>
         </div>
 
-        <div className="grid min-w-0 gap-4 lg:sticky lg:top-6">
+        <div className="grid min-w-0 grid-cols-1 gap-4 lg:sticky lg:top-6">
           <section className={card}>
             <h2 className={cardTitle}>What parents will see</h2>
             <EmailPreview html={html} />
@@ -363,7 +363,7 @@ export default function Composer({
           ))}
         </dl>
         <p className="mt-4 text-sm text-chalk/75">
-          Each family gets their own email and can&apos;t see anyone else. You can&apos;t undo this.
+          Each family gets their own email and can&apos;t see anyone else. You&apos;ll get a copy too. You can&apos;t undo this.
         </p>
         <div className="mt-6 flex gap-3">
           <button type="button" className="chip min-h-12! flex-1 justify-center" disabled={busy !== null} onClick={() => dialog.current?.close()}>

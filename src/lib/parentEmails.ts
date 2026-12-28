@@ -87,6 +87,17 @@ export async function sendTestEmail(email: ParentEmail): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+/** His own copy of what parents got. It isn't a family, so it's left out of the history. */
+async function sendOwnerCopy(email: ParentEmail, text: string, schools: string[]): Promise<void> {
+  if (!sendsForReal()) return;
+  const { error } = await getResend().emails.send(
+    message(getOwnerEmail(), withSchool(email.subject, schools), email.html!, text, "preview"),
+    { idempotencyKey: `owner-copy/${email.id}` }
+  );
+  // Parents already have theirs, so this must not look like the send failed.
+  if (error) console.error("Owner's copy failed", error.message);
+}
+
 /** Locks the draft in and queues one row per parent. Returns a problem to show, or null. */
 export async function queueEmail(email: ParentEmail, expected: number): Promise<string | null> {
   const [{ families, schools }, content] = await Promise.all([getFamilies(), contentOf(email)]);
@@ -154,6 +165,7 @@ export async function deliverEmail(id: string): Promise<void> {
 
   const text = parentEmailText(await contentOf(email));
   let problem: string | null = null;
+  let anySent = false;
   for (const { key, rows: batch } of batches) {
     const ids = batch.map((r) => r.id);
     if (problem) {
@@ -164,6 +176,7 @@ export async function deliverEmail(id: string): Promise<void> {
     await mark(ids, { batch_key: key });
     const result = await sendBatch(email, text, key, batch);
     problem = result.problem;
+    anySent ||= result.accepted;
     // Only a refused address gets a new key next time: Resend may have taken the others.
     await mark(result.refused, { status: "failed", batch_key: null });
     await mark(
@@ -177,6 +190,7 @@ export async function deliverEmail(id: string): Promise<void> {
     .update({ status: "sent", send_error: problem })
     .eq("id", id);
   if (doneError) throw new Error(doneError.message);
+  if (anySent) await sendOwnerCopy(email, text, rows.map((r) => r.school));
 }
 
 const WAITING: EmailRecipient["status"][] = ["queued", "failed"];

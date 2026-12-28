@@ -65,8 +65,8 @@ async function SentEmail({ email }: { email: ParentEmail }) {
         })}
       </p>
 
-      <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">
-        <div className="grid min-w-0 gap-4">
+      <div className="mt-6 grid items-start grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-4">
           {waiting > 0 && (
             <section className="glass rounded-3xl p-5 sm:p-6">
               <h2 className="text-lg font-semibold text-flare">
