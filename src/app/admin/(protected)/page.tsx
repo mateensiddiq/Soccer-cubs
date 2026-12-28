@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { EnvelopeSimple, Phone } from "@phosphor-icons/react/dist/ssr";
-import HandledButton from "@/components/admin/HandledButton";
+import { Check, EnvelopeSimple, Phone } from "@phosphor-icons/react/dist/ssr";
+import SentRow from "@/components/admin/SentRow";
+import SubmitButton from "@/components/admin/SubmitButton";
 import { requireAdmin } from "@/lib/adminAuth";
 import { getHomeData, getMonthRevenue, type HomeAlert, type HomeClass } from "@/lib/adminHome";
+import { listEmails } from "@/lib/emailList";
 import { markAlertHandled } from "./actions";
+import { newDraft } from "./emails/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -91,7 +94,10 @@ async function Revenue() {
 
 export default async function AdminHomePage() {
   await requireAdmin();
-  const { today, classDate, classes, alerts, enrollment } = await getHomeData();
+  const [{ today, classDate, classes, alerts, enrollment }, recent] = await Promise.all([
+    getHomeData(),
+    listEmails("sent", 3),
+  ]);
 
   const isToday = classDate === today;
   const now = minutesNow();
@@ -109,8 +115,16 @@ export default async function AdminHomePage() {
       <h1 className="mt-1 max-w-2xl text-3xl font-medium leading-tight sm:text-4xl">
         {headline(classes, isToday, classDate, next)}
       </h1>
+      <form action={newDraft} className="mt-5">
+        <SubmitButton pendingText="Opening...">New email</SubmitButton>
+      </form>
+      {process.env.SUPABASE_SERVICE_ROLE_KEY?.startsWith("eyJ") && (
+        <p className="glass-row mt-5 rounded-2xl px-4 py-3 text-sm">
+          The site is still using the old Supabase key, which stops working in early 2027.
+        </p>
+      )}
 
-      <div className="mt-7 grid gap-4 lg:grid-cols-12 lg:grid-rows-[auto_auto_1fr]">
+      <div className="mt-7 grid gap-4 lg:grid-cols-12 lg:grid-rows-[auto_auto_auto_1fr]">
         <section className={`${card} lg:col-span-7`}>
           <h2 className={cardTitle}>
             {isToday
@@ -153,7 +167,7 @@ export default async function AdminHomePage() {
           </ul>
         </section>
 
-        <section className={`${card} lg:col-span-5 lg:col-start-8 lg:row-span-3 lg:row-start-1 lg:self-start`}>
+        <section className={`${card} lg:col-span-5 lg:col-start-8 lg:row-span-4 lg:row-start-1 lg:self-start`}>
           <h2 className={cardTitle}>
             Follow up{alerts.length > 0 && ` (${alerts.length})`}
           </h2>
@@ -194,7 +208,13 @@ export default async function AdminHomePage() {
                   </a>
                   <form action={markAlertHandled}>
                     <input type="hidden" name="id" value={a.id} />
-                    <HandledButton />
+                    <SubmitButton
+                      pendingText="Handled"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-chalk/85 transition-colors hover:bg-white/10 disabled:text-sun cursor-pointer"
+                    >
+                      <Check size={18} weight="bold" aria-hidden="true" />
+                      Mark handled
+                    </SubmitButton>
                   </form>
                 </div>
               </li>
@@ -239,6 +259,19 @@ export default async function AdminHomePage() {
             <Revenue />
           </Suspense>
         </section>
+
+        {recent.length > 0 && (
+          <section className={`${card} lg:col-span-7 lg:self-start`}>
+            <h2 className={cardTitle}>Recent emails</h2>
+            <ul className="mt-4 space-y-2">
+              {recent.map((e) => (
+                <li key={e.id}>
+                  <SentRow email={e} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </>
   );

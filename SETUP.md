@@ -222,3 +222,30 @@ and log in once; it stays logged in for 90 days.
 made-up kids, because `.env.development.local` overrides the live keys. To
 rebuild it from scratch, run `supabase/schema.sql` and then
 `supabase/seed-test.sql` in that project.
+
+---
+
+## Parent emails (`/admin/emails`)
+
+**Before publishing it:** run `supabase/migrations/008_add_parent_emails.sql`
+in the live project's SQL Editor.
+
+**Delivery reports:** in Resend, open **Webhooks > Add webhook**.
+
+- Address: `https://www.joinsoccercubs.com/api/resend/webhook`
+- Events: `email.delivered`, `email.bounced`, `email.failed`,
+  `email.suppressed`, `email.complained`
+
+Copy its **Signing secret** into Vercel as `RESEND_WEBHOOK_SECRET`, then
+redeploy. Emails still send without this, but the hub can't show what arrived.
+
+**Claude:** needs `ANTHROPIC_API_KEY` in Vercel and a little credit in the
+Claude Console. Only your note, the template and the draft are sent to
+Claude, never the parent list or photos.
+
+**Unsubscribes:** parents who opt out stop getting class emails but still get
+membership and payment emails. To add someone back at their request, delete
+their row from `email_optouts` in Supabase.
+
+**Practice copy:** with `npm run dev`, Send never emails parents. "Test to me"
+does send, to `OWNER_NOTIFICATION_EMAIL`.

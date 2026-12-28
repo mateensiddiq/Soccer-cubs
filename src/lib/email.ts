@@ -1,7 +1,7 @@
 import "server-only";
 import { Resend } from "resend";
 
-function getResend() {
+export function getResend() {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     throw new Error("Missing RESEND_API_KEY environment variable.");
@@ -10,7 +10,7 @@ function getResend() {
 }
 
 // Where inquiry/signup notifications get sent — set this to your own inbox.
-function getOwnerEmail() {
+export function getOwnerEmail() {
   const email = process.env.OWNER_NOTIFICATION_EMAIL;
   if (!email) {
     throw new Error("Missing OWNER_NOTIFICATION_EMAIL environment variable.");

@@ -3,10 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House, UsersThree, type Icon } from "@phosphor-icons/react";
+import { EnvelopeSimple, House, UsersThree, type Icon } from "@phosphor-icons/react";
 
 const LINKS: { href: string; label: string; icon: Icon }[] = [
   { href: "/admin", label: "Home", icon: House },
+  { href: "/admin/emails", label: "Emails", icon: EnvelopeSimple },
   { href: "/admin/roster", label: "Roster", icon: UsersThree },
 ];
 
@@ -28,7 +29,11 @@ export default function AdminNav() {
       />
       <ul className="flex gap-1.5 md:flex-col">
         {LINKS.map(({ href, label, icon: NavIcon }) => {
-          const active = href === "/admin" ? pathname === href : pathname.startsWith(href);
+          const active =
+            href === "/admin"
+              ? pathname === href
+              : pathname.startsWith(href) ||
+                (href === "/admin/emails" && pathname.startsWith("/admin/templates"));
           return (
             <li key={href} className="flex-1">
               <Link

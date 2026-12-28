@@ -1,3 +1,5 @@
+import type { Audience } from "@/lib/audience";
+
 export type PricingMode = "monthly" | "sessions";
 
 export type Location = {
@@ -94,4 +96,41 @@ export type Alert = {
   stripe_event_id: string | null;
   handled_at: string | null;
   created_at: string;
+};
+
+export type EmailTemplate = {
+  id: string;
+  name: string;
+  greeting: string;
+  sign_off: string;
+  guidance: string;
+  example: string;
+  show_skill_block: boolean;
+  created_at: string;
+};
+
+export type ParentEmail = {
+  id: string;
+  status: "draft" | "sending" | "sent";
+  template_id: string | null;
+  audience: Audience;
+  note: string;
+  subject: string;
+  body: string;
+  photos: string[];
+  html: string | null;
+  send_error: string | null;
+  created_at: string;
+  updated_at: string;
+  sent_at: string | null;
+};
+
+export type EmailRecipient = {
+  id: string;
+  email_id: string;
+  address: string;
+  parent_name: string;
+  status: "queued" | "failed" | "sent" | "delivered" | "bounced" | "complained";
+  batch_key: string | null;
+  updated_at: string;
 };
