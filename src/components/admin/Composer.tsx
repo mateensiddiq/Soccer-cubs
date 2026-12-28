@@ -11,7 +11,7 @@ import {
   writeWithClaude,
   type DraftFields,
 } from "@/app/admin/(protected)/emails/actions";
-import { recipientsOf, type Family } from "@/lib/audience";
+import { hasSchoolName, recipientsOf, schoolFor, withSchool, type Family } from "@/lib/audience";
 import type { SchoolChoice } from "@/lib/families";
 import AudiencePicker from "./AudiencePicker";
 import EmailPreview from "./EmailPreview";
@@ -62,7 +62,11 @@ export default function Composer({
   const writing = busy === "write" || busy === "shorter" || busy === "more fun";
   const words = useRef<HTMLElement>(null);
 
-  const count = recipientsOf(families, draft.audience).length;
+  const recipients = recipientsOf(families, draft.audience);
+  const count = recipients.length;
+  const subjects = [
+    ...new Set(recipients.map((f) => withSchool(draft.subject, [schoolFor(f, draft.audience, schools)]))),
+  ].join("\n");
   const familiesText = `${count} ${count === 1 ? "family" : "families"}`;
   const written = Boolean(draft.subject.trim() || draft.body.trim());
 
@@ -261,6 +265,9 @@ export default function Composer({
                 className="admin-field mt-1.5 min-h-12"
               />
             </label>
+            {hasSchoolName(draft.subject) && (
+              <p className="mt-2 text-sm text-chalk/75">Each parent sees their own child&apos;s school here.</p>
+            )}
             <label className="mt-4 block text-sm font-semibold">
               Message
               <textarea
@@ -345,13 +352,13 @@ export default function Composer({
         </h2>
         <dl className="mt-5 space-y-3 text-sm">
           {[
-            ["Subject", draft.subject],
+            ["Subject", subjects],
             ["From", from],
             ["Replies go to", replyTo],
           ].map(([term, value]) => (
             <div key={term}>
               <dt className="text-chalk/75">{term}</dt>
-              <dd className="font-semibold wrap-anywhere">{value}</dd>
+              <dd className="font-semibold whitespace-pre-line wrap-anywhere">{value}</dd>
             </div>
           ))}
         </dl>

@@ -130,7 +130,7 @@ export async function writeWithClaude(
   const template = templates.find((t) => t.id === email.template_id) ?? templates[0];
   if (!template) return { error: "Add a template first." };
   try {
-    return await writeEmail({
+    const written = await writeEmail({
       note: email.note,
       template,
       skillBlock: template.show_skill_block ? settings.skill_block : "",
@@ -141,6 +141,9 @@ export async function writeWithClaude(
         body: email.body,
       },
     });
+    // A template with its own subject keeps it, or whatever he changed it to.
+    const subject = template.subject && ((change && email.subject) || template.subject);
+    return { ...written, subject: subject || written.subject };
   } catch (err) {
     if (err instanceof WriteEmailError) return { error: err.message };
     throw err;

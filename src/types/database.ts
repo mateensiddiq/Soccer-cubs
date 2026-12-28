@@ -103,6 +103,7 @@ export type EmailTemplate = {
   name: string;
   greeting: string;
   sign_off: string;
+  subject: string;
   guidance: string;
   example: string;
   show_skill_block: boolean;
@@ -130,6 +131,7 @@ export type EmailRecipient = {
   email_id: string;
   address: string;
   parent_name: string;
+  school: string;
   status: "queued" | "failed" | "sent" | "delivered" | "bounced" | "complained";
   batch_key: string | null;
   updated_at: string;

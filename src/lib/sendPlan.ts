@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { EmailRecipient } from "@/types/database";
 
-export type PlanRow = Pick<EmailRecipient, "id" | "address" | "status" | "batch_key">;
+export type PlanRow = Pick<EmailRecipient, "id" | "address" | "school" | "status" | "batch_key">;
 
 const CHUNK = 100; // Resend's limit per batch
 

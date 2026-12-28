@@ -19,6 +19,19 @@ function TemplateForm({ template, canDelete }: { template?: EmailTemplate; canDe
           <input name="name" required maxLength={80} defaultValue={template?.name} className="admin-field mt-1.5" />
         </label>
         <label className={label}>
+          Subject
+          <input
+            name="subject"
+            maxLength={200}
+            defaultValue={template?.subject}
+            placeholder="Claude writes one each time"
+            className="admin-field mt-1.5"
+          />
+          <span className="mt-1.5 block font-normal text-chalk/75">
+            Type (School Name) and each parent sees their own child&apos;s school. Leave this empty to let Claude write it.
+          </span>
+        </label>
+        <label className={label}>
           Greeting
           <input
             name="greeting"

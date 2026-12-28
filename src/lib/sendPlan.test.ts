@@ -5,6 +5,7 @@ import { planBatches, type PlanRow } from "./sendPlan.ts";
 const row = (id: string, status: PlanRow["status"], batch_key: string | null = null): PlanRow => ({
   id,
   address: `${id}@example.com`,
+  school: "Sugarland",
   status,
   batch_key,
 });

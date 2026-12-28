@@ -179,6 +179,8 @@ create table if not exists email_templates (
   name text not null,
   greeting text not null,
   sign_off text not null,
+  -- Empty means Claude writes one. "(School Name)" becomes the parent's own school.
+  subject text not null default '',
   -- How Claude should write it, and a past email to copy the voice from.
   guidance text not null default '',
   example text not null default '',
@@ -209,6 +211,7 @@ create table if not exists email_recipients (
   email_id uuid not null references emails(id) on delete cascade,
   address text not null,
   parent_name text not null,
+  school text not null default '',
   status text not null default 'queued'
     check (status in ('queued', 'failed', 'sent', 'delivered', 'bounced', 'complained')),
   -- The Resend repeat-protection key this parent was last tried with.
@@ -273,6 +276,8 @@ from (values
   )
 ) as t(position, name, greeting, sign_off, guidance, example, show_skill_block)
 where not exists (select 1 from email_templates);
+update email_templates set subject = 'Soccer Cubs at (School Name)'
+where name = 'Weekly session recap' and subject = '';
 
 -- Newer Supabase projects may not give the server access to tables by
 -- default. Only the server's secret key gets access, never the browser.

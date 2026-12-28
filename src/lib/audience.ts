@@ -18,10 +18,10 @@ export type Audience = {
 
 export const ALL_ACTIVE: Audience = { statuses: ["active"], classes: [], picked: [], excluded: [] };
 
-function matches(family: Family, { statuses, classes }: Audience): boolean {
+function matchingKids(family: Family, { statuses, classes }: Audience) {
   // A "come back" email must not reach someone who still has a child enrolled.
   const allPast = family.kids.every((k) => k.status === "past");
-  return family.kids.some(
+  return family.kids.filter(
     (k) =>
       statuses.includes(k.status) &&
       (k.status !== "past" || allPast) &&
@@ -33,11 +33,29 @@ function matches(family: Family, { statuses, classes }: Audience): boolean {
 
 /** Everyone the choices point at, including anyone unticked. */
 export function matchingFamilies(families: Family[], audience: Audience): Family[] {
-  return families.filter((f) => audience.picked.includes(f.email) || matches(f, audience));
+  return families.filter((f) => audience.picked.includes(f.email) || matchingKids(f, audience).length > 0);
 }
 
 export function recipientsOf(families: Family[], audience: Audience): Family[] {
   return matchingFamilies(families, audience).filter((f) => !audience.excluded.includes(f.email));
+}
+
+/** The school this email is about for one family, or both if siblings go to different ones. */
+export function schoolFor(family: Family, audience: Audience, schools: { id: string; name: string }[]): string {
+  const matching = matchingKids(family, audience);
+  const kids = matching.length > 0 ? matching : family.kids; // picked by hand
+  return schools
+    .filter((s) => kids.some((k) => k.schoolId === s.id))
+    .map((s) => s.name)
+    .join(" and ");
+}
+
+const SCHOOL_NAME = /\(school name\)/gi;
+export const hasSchoolName = (subject: string) => subject.search(SCHOOL_NAME) !== -1;
+
+/** Fills in "(School Name)". More than one school only shows on the admin screens. */
+export function withSchool(subject: string, schools: string[]): string {
+  return subject.replace(SCHOOL_NAME, () => [...new Set(schools)].join(", "));
 }
 
 export type EnrollmentForEmail = {

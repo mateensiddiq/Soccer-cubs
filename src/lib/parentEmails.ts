@@ -1,5 +1,5 @@
 import "server-only";
-import { recipientsOf } from "./audience";
+import { recipientsOf, schoolFor, withSchool } from "./audience";
 import { getOwnerEmail, getResend } from "./email";
 import { getFamilies } from "./families";
 import {
@@ -58,13 +58,13 @@ export async function contentOf(email: ParentEmail): Promise<EmailContent> {
   };
 }
 
-function message(to: string, email: ParentEmail, html: string, text: string, linkId: string) {
+function message(to: string, subject: string, html: string, text: string, linkId: string) {
   const link = `${siteUrl()}/unsubscribe/${linkId}`;
   return {
     from: EMAIL_FROM,
     to,
     replyTo: EMAIL_REPLY_TO,
-    subject: email.subject,
+    subject,
     html: html.replaceAll(UNSUBSCRIBE_PLACEHOLDER, link),
     text: text.replaceAll(UNSUBSCRIBE_PLACEHOLDER, link),
     headers: {
@@ -76,17 +76,20 @@ function message(to: string, email: ParentEmail, html: string, text: string, lin
 
 /** One copy, only ever to the owner's own inbox. */
 export async function sendTestEmail(email: ParentEmail): Promise<void> {
-  const content = await contentOf(email);
-  const { error } = await getResend().emails.send({
-    ...message(getOwnerEmail(), email, parentEmailHtml(content), parentEmailText(content), "preview"),
-    subject: `[Test] ${email.subject}`,
-  });
+  const [content, { families, schools }] = await Promise.all([contentOf(email), getFamilies()]);
+  // Shows the subject the first parent on the list would get.
+  const [first] = recipientsOf(families, email.audience);
+  const school = first ? schoolFor(first, email.audience, schools) : schools[0].name;
+  const subject = `[Test] ${withSchool(email.subject, [school])}`;
+  const { error } = await getResend().emails.send(
+    message(getOwnerEmail(), subject, parentEmailHtml(content), parentEmailText(content), "preview")
+  );
   if (error) throw new Error(error.message);
 }
 
 /** Locks the draft in and queues one row per parent. Returns a problem to show, or null. */
 export async function queueEmail(email: ParentEmail, expected: number): Promise<string | null> {
-  const [{ families }, content] = await Promise.all([getFamilies(), contentOf(email)]);
+  const [{ families, schools }, content] = await Promise.all([getFamilies(), contentOf(email)]);
   const recipients = recipientsOf(families, email.audience);
   if (recipients.length === 0) return "Nobody is selected. Choose who it goes to first.";
   if (recipients.length !== expected) {
@@ -110,7 +113,14 @@ export async function queueEmail(email: ParentEmail, expected: number): Promise<
 
   const { error: insertError } = await db
     .from("email_recipients")
-    .insert(recipients.map((f) => ({ email_id: email.id, address: f.email, parent_name: f.parent })));
+    .insert(
+      recipients.map((f) => ({
+        email_id: email.id,
+        address: f.email,
+        parent_name: f.parent,
+        school: schoolFor(f, email.audience, schools),
+      }))
+    );
   if (insertError) {
     await db.from("emails").update({ status: "draft", html: null, sent_at: null }).eq("id", email.id);
     throw new Error(insertError.message);
@@ -124,7 +134,7 @@ export async function deliverEmail(id: string): Promise<void> {
   const email = await getEmail(id);
   if (!email?.html) throw new Error("Email not found.");
   const [recipients, optouts] = await Promise.all([
-    db.from("email_recipients").select("id, address, status, batch_key").eq("email_id", id).order("id"),
+    db.from("email_recipients").select("id, address, school, status, batch_key").eq("email_id", id).order("id"),
     db.from("email_optouts").select("address"),
   ]);
   const loadError = recipients.error ?? optouts.error;
@@ -191,7 +201,7 @@ async function sendBatch(
   if (!sendsForReal()) return { accepted: true, refused: [], problem: null };
 
   const payload = batch.map((r) => ({
-    ...message(r.address, email, email.html!, text, r.id),
+    ...message(r.address, withSchool(email.subject, [r.school]), email.html!, text, r.id),
     tags: [{ name: "recipient", value: r.id }],
   }));
 

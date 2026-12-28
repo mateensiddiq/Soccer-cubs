@@ -6,6 +6,7 @@ import Composer from "@/components/admin/Composer";
 import EmailPreview from "@/components/admin/EmailPreview";
 import SubmitButton from "@/components/admin/SubmitButton";
 import { requireAdmin } from "@/lib/adminAuth";
+import { withSchool } from "@/lib/audience";
 import { getFamilies } from "@/lib/families";
 import {
   contentOf,
@@ -37,11 +38,11 @@ const STATUS_TEXT: Record<EmailRecipient["status"], string> = {
 async function SentEmail({ email }: { email: ParentEmail }) {
   const { data, error } = await supabaseAdmin()
     .from("email_recipients")
-    .select("id, address, parent_name, status")
+    .select("id, address, parent_name, school, status")
     .eq("email_id", email.id)
     .order("parent_name");
   if (error) throw new Error(error.message);
-  const recipients = data as Pick<EmailRecipient, "id" | "address" | "parent_name" | "status">[];
+  const recipients = data as Pick<EmailRecipient, "id" | "address" | "parent_name" | "school" | "status">[];
   const count = (...statuses: EmailRecipient["status"][]) =>
     recipients.filter((r) => statuses.includes(r.status)).length;
   const waiting = count("queued", "failed");
@@ -53,7 +54,9 @@ async function SentEmail({ email }: { email: ParentEmail }) {
         {waiting === 0 && <CheckCircle size={22} weight="fill" aria-hidden="true" />}
         Sent to {sent} {sent === 1 ? "family" : "families"}
       </p>
-      <h1 className="mt-2 text-3xl font-medium wrap-anywhere">{email.subject}</h1>
+      <h1 className="mt-2 text-3xl font-medium wrap-anywhere">
+        {withSchool(email.subject, recipients.map((r) => r.school))}
+      </h1>
       <p className="mt-2 text-sm text-chalk/75">
         {new Date(email.sent_at!).toLocaleString("en-US", {
           dateStyle: "full",

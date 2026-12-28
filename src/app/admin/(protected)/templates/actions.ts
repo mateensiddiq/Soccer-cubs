@@ -11,6 +11,7 @@ const templateSchema = z.object({
   name: text(80).min(1),
   greeting: text(200).min(1),
   sign_off: text(400).min(1),
+  subject: text(200),
   guidance: text(3000),
   example: text(8000),
 });

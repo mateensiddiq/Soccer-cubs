@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { groupFamilies, recipientsOf, type Audience, type EnrollmentForEmail } from "./audience.ts";
+import { groupFamilies, recipientsOf, schoolFor, withSchool, type Audience, type EnrollmentForEmail } from "./audience.ts";
 
 const row = (
   child_name: string,
@@ -46,4 +46,24 @@ test("hand-picked parents are added and unticked ones are removed", () => {
     "both@x.com",
     "morgan@x.com",
   ]);
+});
+
+test("the subject names the school the email is about", () => {
+  const schools = [
+    { id: "sla", name: "Sugarland" },
+    { id: "har", name: "Harmony" },
+    { id: "ka", name: "Kiddie" },
+  ];
+  const school = (email: string, a: Partial<Audience>) =>
+    schoolFor(
+      families.find((f) => f.email === email)!,
+      { statuses: [], classes: [], picked: [], excluded: [], ...a },
+      schools
+    );
+  assert.equal(school("tara@x.com", { statuses: ["active"] }), "Sugarland");
+  // Left Sugarland, so an update to active families is about Harmony.
+  assert.equal(school("both@x.com", { statuses: ["active"] }), "Harmony");
+  assert.equal(school("morgan@x.com", { picked: ["morgan@x.com"] }), "Kiddie");
+  assert.equal(withSchool("Soccer Cubs at (School Name)", ["Kiddie"]), "Soccer Cubs at Kiddie");
+  assert.equal(withSchool("Class is cancelled", ["Kiddie"]), "Class is cancelled");
 });
