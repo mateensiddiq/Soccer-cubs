@@ -38,6 +38,8 @@ export default function AdminNav() {
             <li key={href} className="flex-1">
               <Link
                 href={href}
+                // Loaded ahead so the tap is instant. Not Emails: its drafts change as he types.
+                prefetch={href !== "/admin/emails" || null}
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-[1.1rem] text-xs font-semibold transition-colors md:min-h-16 ${
                   active ? "bg-sun text-night" : "text-chalk/75 hover:bg-white/10 hover:text-chalk"

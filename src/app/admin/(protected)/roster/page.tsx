@@ -9,12 +9,11 @@ export default async function RosterSchoolsPage() {
   await requireAdmin();
   const db = supabaseAdmin();
 
-  const { data: locations } = await db
-    .from("locations")
-    .select("id, name, address, pricing_mode")
-    .order("display_order", { ascending: true });
-
-  const [{ data: enrollments }, { data: sessions }] = await Promise.all([
+  const [{ data: locations }, { data: enrollments }, { data: sessions }] = await Promise.all([
+    db
+      .from("locations")
+      .select("id, name, address, pricing_mode")
+      .order("display_order", { ascending: true }),
     db
       .from("enrollments")
       .select("location_id, status, session_id, is_full_year")
@@ -48,6 +47,7 @@ export default async function RosterSchoolsPage() {
           <Link
             key={location.id}
             href={`/admin/roster/${location.id}`}
+            prefetch
             className="glass block rounded-3xl p-5 transition-transform active:scale-[0.985]"
           >
             <div className="flex items-center justify-between">

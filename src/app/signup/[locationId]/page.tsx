@@ -6,11 +6,16 @@ import PageHero from "@/components/PageHero";
 import SchoolSignupForm from "@/components/SchoolSignupForm";
 import {
   getPublicLocation,
+  getPublicLocations,
   getPublicClassGroups,
   getPublicSessions,
 } from "@/lib/locations";
 
 export const revalidate = 60;
+
+export async function generateStaticParams() {
+  return (await getPublicLocations()).map(({ id }) => ({ locationId: id }));
+}
 
 const PROGRAM_DESCRIPTION =
   "Soccer Cubs offers year-round soccer training for ages 2+, taught by Coach Mateen, covering the basics like dribbling, passing, and ball control through simple, age-appropriate drills and games. It's the perfect first step for little ones to build coordination and confidence while learning to play and share the field with friends. With Coach Mateen guiding every session, your child gets consistent, trusted coaching as they grow comfortable with the ball and the game.";

@@ -6,7 +6,6 @@ import { supabaseAdmin } from "@/lib/supabase";
 import {
   currentAndUpcomingSessions,
   isEnrollmentOnRoster,
-  type DatedSession,
 } from "@/lib/sessionRoster";
 
 export const dynamic = "force-dynamic";
@@ -59,16 +58,9 @@ export default async function RosterLocationPage({
   const { locationId } = await params;
   const db = supabaseAdmin();
 
-  const { data: location } = await db
-    .from("locations")
-    .select("id, name, pricing_mode")
-    .eq("id", locationId)
-    .single();
-
-  if (!location) notFound();
-
-  const [{ data: enrollments }, { data: classGroups }, { data: sessions }] =
+  const [{ data: location }, { data: enrollments }, { data: classGroups }, { data: sessions }] =
     await Promise.all([
+      db.from("locations").select("id, name, pricing_mode").eq("id", locationId).single(),
       db
         .from("enrollments")
         .select(
@@ -86,13 +78,13 @@ export default async function RosterLocationPage({
       // All sessions, not just ones still open for sign-ups: a session that's
       // closed to new sign-ups can still be running. Which ones show is
       // decided by date below.
-      location.pricing_mode === "sessions"
-        ? db
-            .from("sessions")
-            .select("id, name, start_date, end_date, display_order")
-            .eq("location_id", locationId)
-        : Promise.resolve({ data: [] as DatedSession[] }),
+      db
+        .from("sessions")
+        .select("id, name, start_date, end_date, display_order")
+        .eq("location_id", locationId),
     ]);
+
+  if (!location) notFound();
 
   let allEnrollments = (enrollments ?? []) as EnrollmentRow[];
   let categories: Category[];

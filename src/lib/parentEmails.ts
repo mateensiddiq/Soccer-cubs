@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { recipientsOf, schoolFor, withSchool } from "./audience";
 import { getOwnerEmail, getResend } from "./email";
 import { getFamilies } from "./families";
@@ -29,17 +30,18 @@ export async function getEmail(id: string): Promise<ParentEmail | null> {
   return data as ParentEmail | null;
 }
 
-export async function getTemplates(): Promise<EmailTemplate[]> {
+// Cached for one page load, where more than one part of the page needs it.
+export const getTemplates = cache(async (): Promise<EmailTemplate[]> => {
   const { data, error } = await supabaseAdmin().from("email_templates").select("*").order("created_at").order("name");
   if (error) throw new Error(error.message);
   return data as EmailTemplate[];
-}
+});
 
-export async function getEmailSettings(): Promise<{ skill_block: string; postal_address: string }> {
+export const getEmailSettings = cache(async (): Promise<{ skill_block: string; postal_address: string }> => {
   const { data, error } = await supabaseAdmin().from("admin_settings").select("key, value");
   if (error) throw new Error(error.message);
   return { skill_block: "", postal_address: "", ...Object.fromEntries(data.map((s) => [s.key, s.value])) };
-}
+});
 
 export function photoUrl(path: string): string {
   return `${process.env.SUPABASE_URL}/storage/v1/object/public/${PHOTO_BUCKET}/${path}`;

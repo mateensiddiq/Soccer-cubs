@@ -45,29 +45,29 @@ export async function getPublicLocations(): Promise<PublicLocation[]> {
 
 // Used by a school's dedicated sign-up page. Same field allowlist as
 // getPublicLocations — no price fields.
+//
+// These three throw on a database error, so a hiccup keeps the last good
+// sign-up page instead of saving a broken one.
 export async function getPublicLocation(locationId: string): Promise<PublicLocation | null> {
-  try {
-    const { data, error } = await supabaseAdmin()
-      .from("locations")
-      .select("id, name, address, class_day, pricing_mode, full_year_price_cents")
-      .eq("id", locationId)
-      .eq("active", true)
-      .single();
+  const { data, error } = await supabaseAdmin()
+    .from("locations")
+    .select("id, name, address, class_day, pricing_mode, full_year_price_cents")
+    .eq("id", locationId)
+    .eq("active", true)
+    .single();
 
-    if (error || !data) return null;
+  // No such school, or an address that isn't a real id.
+  if (error?.code === "PGRST116" || error?.code === "22P02") return null;
+  if (error) throw new Error(`Couldn't load the school: ${error.message}`);
 
-    return {
-      id: data.id,
-      name: data.name,
-      address: data.address,
-      class_day: data.class_day,
-      pricing_mode: data.pricing_mode,
-      has_full_year_option: data.full_year_price_cents != null,
-    };
-  } catch (err) {
-    console.error("Supabase not configured yet", err);
-    return null;
-  }
+  return {
+    id: data.id,
+    name: data.name,
+    address: data.address,
+    class_day: data.class_day,
+    pricing_mode: data.pricing_mode,
+    has_full_year_option: data.full_year_price_cents != null,
+  };
 }
 
 export type PublicClassGroup = {
@@ -81,24 +81,15 @@ export type PublicClassGroup = {
 // only one active group don't need a picker in the UI — the single group's
 // id is just used automatically.
 export async function getPublicClassGroups(locationId: string): Promise<PublicClassGroup[]> {
-  try {
-    const { data, error } = await supabaseAdmin()
-      .from("class_groups")
-      .select("id, label, age_range, time_range")
-      .eq("location_id", locationId)
-      .eq("active", true)
-      .order("display_order", { ascending: true });
+  const { data, error } = await supabaseAdmin()
+    .from("class_groups")
+    .select("id, label, age_range, time_range")
+    .eq("location_id", locationId)
+    .eq("active", true)
+    .order("display_order", { ascending: true });
 
-    if (error) {
-      console.error("Failed to load class groups", error);
-      return [];
-    }
-
-    return data ?? [];
-  } catch (err) {
-    console.error("Supabase not configured yet", err);
-    return [];
-  }
+  if (error) throw new Error(`Couldn't load class groups: ${error.message}`);
+  return data;
 }
 
 export type PublicSession = {
@@ -112,22 +103,13 @@ export type PublicSession = {
 // Used by the session-picker step for session-based locations. Deliberately
 // selects no price, same rule as getPublicLocations.
 export async function getPublicSessions(locationId: string): Promise<PublicSession[]> {
-  try {
-    const { data, error } = await supabaseAdmin()
-      .from("sessions")
-      .select("id, name, start_date, end_date, class_count")
-      .eq("location_id", locationId)
-      .eq("active", true)
-      .order("display_order", { ascending: true });
+  const { data, error } = await supabaseAdmin()
+    .from("sessions")
+    .select("id, name, start_date, end_date, class_count")
+    .eq("location_id", locationId)
+    .eq("active", true)
+    .order("display_order", { ascending: true });
 
-    if (error) {
-      console.error("Failed to load sessions", error);
-      return [];
-    }
-
-    return data ?? [];
-  } catch (err) {
-    console.error("Supabase not configured yet", err);
-    return [];
-  }
+  if (error) throw new Error(`Couldn't load sessions: ${error.message}`);
+  return data;
 }

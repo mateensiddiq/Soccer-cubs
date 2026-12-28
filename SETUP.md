@@ -15,6 +15,8 @@ Homebrew while building this).
 2. Create a new project. Pick any name/region (choose a region close to
    Virginia, e.g. US East). Save the database password it gives you
    somewhere safe — you likely won't need it again, but just in case.
+   `vercel.json` runs the site in Oregon (`pdx1`), next to our database. If
+   the database ever moves, change that to match or every page slows down.
 3. Once the project is ready, go to **Project Settings > API**. You'll
    need two values from this page later:
    - **Project URL** → this is `SUPABASE_URL`

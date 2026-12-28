@@ -90,6 +90,14 @@ li {
   border-radius: 0.5rem;
 }
 
+/* No pause on taps while the phone waits to see if it's a double tap. */
+a,
+button,
+summary,
+label {
+  touch-action: manipulation;
+}
+
 input,
 textarea,
 select {

@@ -13,6 +13,7 @@ import {
   EMAIL_FROM,
   EMAIL_REPLY_TO,
   getEmail,
+  getEmailSettings,
   getTemplates,
   photoUrl,
   sendsForReal,
@@ -123,7 +124,14 @@ async function SentEmail({ email }: { email: ParentEmail }) {
 export default async function EmailPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const { id } = await params;
-  const email = z.string().uuid().safeParse(id).success ? await getEmail(id) : null;
+  if (!z.string().uuid().safeParse(id).success) notFound();
+  // All at once: waiting for the email first makes opening a draft twice as slow.
+  const [email, { families, schools, optedOut }, templates] = await Promise.all([
+    getEmail(id),
+    getFamilies(),
+    getTemplates(),
+    getEmailSettings(),
+  ]);
   if (!email) notFound();
 
   const back = (
@@ -140,11 +148,7 @@ export default async function EmailPage({ params }: { params: Promise<{ id: stri
     );
   }
 
-  const [{ families, schools, optedOut }, templates, content] = await Promise.all([
-    getFamilies(),
-    getTemplates(),
-    contentOf(email),
-  ]);
+  const content = await contentOf(email);
   const { template_id, audience, note, subject, body, photos } = email;
   return (
     <>
