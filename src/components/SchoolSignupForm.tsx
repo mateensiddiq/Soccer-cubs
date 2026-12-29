@@ -1,60 +1,26 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { PublicLocation, PublicSession, PublicClassGroup } from "@/lib/locations";
-import { TextField, TextareaField } from "./FormField";
+import { isAParent, money, SAME_PERSON, SOURCE_KEY } from "@/lib/signupTerms";
+import { ChoiceField, TextField, TextareaField } from "./FormField";
+import SafetyQuestions from "./SafetyQuestions";
 import { Button } from "./Button";
 
-type Step = "session" | "info" | "review";
+const STEPS = ["Your cub", "Parent & safety", "Review & pay"];
 
-type ChildInfo = {
-  childName: string;
-  childDob: string;
-  childAddress: string;
-  childCity: string;
-  childState: string;
-  childZip: string;
-  notes: string;
-  parentName: string;
-  parentEmail: string;
-  parentPhone: string;
-  parent2Name: string;
-  parent2Phone: string;
-  emergency1Name: string;
-  emergency1Phone: string;
-  emergency2Name: string;
-  emergency2Phone: string;
-};
-
-const EMPTY_INFO: ChildInfo = {
-  childName: "",
-  childDob: "",
-  childAddress: "",
-  childCity: "",
-  childState: "",
-  childZip: "",
-  notes: "",
-  parentName: "",
-  parentEmail: "",
-  parentPhone: "",
-  parent2Name: "",
-  parent2Phone: "",
-  emergency1Name: "",
-  emergency1Phone: "",
-  emergency2Name: "",
-  emergency2Phone: "",
+type Quote = {
+  label: string;
+  cents: number;
+  summary: string;
+  agreement: string;
+  termsVersion: string;
 };
 
 function ageInYears(dob: string): number | null {
-  if (!dob) return null;
   const birth = new Date(dob);
   if (Number.isNaN(birth.getTime())) return null;
-  const diffMs = Date.now() - birth.getTime();
-  return diffMs / (1000 * 60 * 60 * 24 * 365.25);
-}
-
-function formatPrice(cents: number) {
-  return `$${(cents / 100).toFixed(2)}`;
+  return (Date.now() - birth.getTime()) / (1000 * 60 * 60 * 24 * 365.25);
 }
 
 function formatDate(dateStr: string) {
@@ -64,7 +30,23 @@ function formatDate(dateStr: string) {
   });
 }
 
-type SessionSelection = { sessionId: string } | { fullYear: true } | null;
+function savedSource(): string | undefined {
+  try {
+    return sessionStorage.getItem(SOURCE_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function post(url: string, body: object) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, data };
+}
 
 export default function SchoolSignupForm({
   location,
@@ -75,465 +57,283 @@ export default function SchoolSignupForm({
   classGroups: PublicClassGroup[];
   sessions: PublicSession[];
 }) {
-  const isSessionBased = location.pricing_mode === "sessions";
-  const [step, setStep] = useState<Step>(isSessionBased ? "session" : "info");
-  const [sessionSelection, setSessionSelection] = useState<SessionSelection>(null);
-  const [classGroupId, setClassGroupId] = useState<string>(
-    classGroups.length === 1 ? classGroups[0].id : ""
-  );
-  const [info, setInfo] = useState<ChildInfo>(EMPTY_INFO);
-  const [quote, setQuote] = useState<{ label: string; priceCents: number; billingNote?: string } | null>(
-    null
-  );
+  const form = useRef<HTMLFormElement>(null);
+  const [step, setStep] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [tooYoung, setTooYoung] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const needsGroupPicker = classGroups.length > 1;
-  const selectedGroup = useMemo(
-    () => classGroups.find((g) => g.id === classGroupId),
-    [classGroups, classGroupId]
-  );
+  const group = classGroups.find((g) => g.id === answers.classGroupId);
 
-  const age = ageInYears(info.childDob);
-  const ageWarning = age !== null && age < 1.5;
-
-  async function goToReview() {
+  function show(next: number) {
     setError(null);
-    setLoading(true);
-    try {
-      const body: Record<string, unknown> = { locationId: location.id };
-      if (isSessionBased && sessionSelection) {
-        if ("fullYear" in sessionSelection) body.fullYear = true;
-        else body.sessionId = sessionSelection.sessionId;
-      }
-
-      const res = await fetch("/api/signup/quote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Could not load pricing.");
-      setQuote(data);
-      setStep("review");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
-    } finally {
-      setLoading(false);
-    }
+    setStep(next);
+    form.current?.scrollIntoView({ block: "start" });
   }
 
-  async function handleCheckout() {
-    setError(null);
-    setLoading(true);
-    try {
-      const body: Record<string, unknown> = {
-        locationId: location.id,
-        classGroupId: classGroupId || undefined,
-        ...info,
-      };
-      if (isSessionBased && sessionSelection) {
-        if ("fullYear" in sessionSelection) body.fullYear = true;
-        else body.sessionId = sessionSelection.sessionId;
-      }
-
-      const res = await fetch("/api/signup/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Could not start checkout.");
-      window.location.href = data.url;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
-      setLoading(false);
-    }
+  async function loadQuote(session: string | undefined) {
+    const { ok, data } = await post("/api/signup/quote", { locationId: location.id, session });
+    if (!ok) throw new Error(data.error ?? "Could not load pricing.");
+    setQuote(data);
   }
 
-  const infoComplete =
-    info.childName &&
-    info.childDob &&
-    info.childAddress &&
-    info.childCity &&
-    info.childState &&
-    info.childZip &&
-    info.parentName &&
-    info.parentEmail &&
-    info.parentPhone &&
-    info.emergency1Name &&
-    info.emergency1Phone &&
-    (!needsGroupPicker || classGroupId);
+  async function next(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (loading) return;
+    // Every step stays on the page, so check only the one they can see.
+    const visible = form.current!.querySelector<HTMLFieldSetElement>(`[data-step="${step}"]`)!;
+    const fields = [...visible.querySelectorAll<HTMLInputElement>("input, textarea")];
+    if (!fields.every((field) => field.reportValidity())) return;
+
+    const values = Object.fromEntries(new FormData(form.current!)) as Record<string, string>;
+    setAnswers(values);
+    setError(null);
+    if (step === 0) return show(1);
+
+    if (
+      isAParent({ name: values.emergency1Name, phone: values.emergency1Phone }, [
+        { name: values.parentName, phone: values.parentPhone },
+        { name: values.parent2Name, phone: values.parent2Phone },
+      ])
+    ) {
+      return setError(SAME_PERSON);
+    }
+
+    setLoading(true);
+    try {
+      if (step === 1) {
+        await loadQuote(values.session);
+        show(2);
+      } else {
+        const { ok, data } = await post("/api/signup/checkout", {
+          ...values,
+          locationId: location.id,
+          source: savedSource(),
+          summary: quote!.summary,
+          agreement: quote!.agreement,
+          termsVersion: quote!.termsVersion,
+        });
+        if (ok) {
+          window.location.href = data.url;
+          return; // Keep the button busy until the payment page opens.
+        }
+        if (data.changed) {
+          await loadQuote(values.session);
+          // They haven't agreed to the new words yet.
+          form.current!.querySelector<HTMLInputElement>("[name=agreed]")!.checked = false;
+        }
+        setError(data.error ?? "Could not start checkout.");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    }
+    setLoading(false);
+  }
 
   return (
-    <div className="bg-white rounded-[2rem] border border-brown/10 shadow-soft p-6 sm:p-10">
-      <StepIndicator step={step} includeSession={isSessionBased} />
+    <form
+      ref={form}
+      noValidate
+      onSubmit={next}
+      className="scroll-mt-28 bg-white rounded-[2rem] border border-brown/10 shadow-soft p-6 sm:p-10"
+    >
+      <Progress step={step} />
 
-      {step === "session" && (
-        <div className="mt-6 space-y-4">
-          <p className="text-sm text-brown-soft">
-            {location.name} runs in sessions. Pick one session, or pay once
-            for the remaining sessions.
-          </p>
-          <div className="space-y-3">
-            {sessions.map((s) => {
-              const selected =
-                sessionSelection && "sessionId" in sessionSelection
-                  ? sessionSelection.sessionId === s.id
-                  : false;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setSessionSelection({ sessionId: s.id })}
-                  className={`w-full text-left rounded-2xl border-2 px-4 py-3.5 transition-[border-color,background-color,box-shadow] duration-200 ${
-                    selected
-                      ? "border-action bg-yellow-soft shadow-soft"
-                      : "border-brown/25 hover:border-action/60"
-                  }`}
-                >
-                  <p className="font-heading font-bold text-brown">{s.name}</p>
-                  <p className="text-sm text-brown-soft">
-                    {formatDate(s.start_date)} – {formatDate(s.end_date)} &middot;{" "}
-                    {s.class_count} classes
-                  </p>
-                </button>
-              );
-            })}
+      <fieldset data-step="0" hidden={step !== 0} className="mt-6 min-w-0 space-y-5">
+        {location.pricing_mode === "sessions" && (
+          <Choices title={`${location.name} runs in sessions. Pick one, or pay once for all that are left.`}>
+            {sessions.map((s) => (
+              <ChoiceField key={s.id} type="radio" name="session" value={s.id} required>
+                <Choice
+                  title={s.name}
+                  detail={`${formatDate(s.start_date)} – ${formatDate(s.end_date)}, ${s.class_count} classes`}
+                />
+              </ChoiceField>
+            ))}
             {location.has_full_year_option && (
-              <button
-                type="button"
-                onClick={() => setSessionSelection({ fullYear: true })}
-                className={`w-full text-left rounded-2xl border-2 px-4 py-3.5 transition-[border-color,background-color,box-shadow] duration-200 ${
-                  sessionSelection && "fullYear" in sessionSelection
-                    ? "border-action bg-yellow-soft shadow-soft"
-                    : "border-brown/25 hover:border-action/60"
-                }`}
-              >
-                <p className="font-heading font-bold text-brown">Remaining Sessions</p>
-                <p className="text-sm text-brown-soft">
-                  Pay once now to cover the remaining {sessions.length} sessions.
-                </p>
-              </button>
+              <ChoiceField type="radio" name="session" value="all" required>
+                <Choice
+                  title="Remaining Sessions"
+                  detail={`Pay once now to cover the remaining ${sessions.length} sessions.`}
+                />
+              </ChoiceField>
             )}
-          </div>
-
-          <div className="flex gap-3 pt-2">
-            <Button
-              variant="primary"
-              disabled={!sessionSelection}
-              onClick={() => setStep("info")}
-            >
-              Continue
-            </Button>
-          </div>
+          </Choices>
+        )}
+        {classGroups.length === 1 && (
+          <input type="hidden" name="classGroupId" value={classGroups[0].id} />
+        )}
+        {classGroups.length > 1 && (
+          <Choices title="Which class time?">
+            {classGroups.map((g) => (
+              <ChoiceField key={g.id} type="radio" name="classGroupId" value={g.id} required>
+                <Choice title={g.label} detail={g.time_range ?? ""} />
+              </ChoiceField>
+            ))}
+          </Choices>
+        )}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField id="childFirstName" name="childFirstName" label="Child's first name" required maxLength={200} autoComplete="off" />
+          <TextField id="childLastName" name="childLastName" label="Child's last name" required maxLength={200} autoComplete="off" />
         </div>
-      )}
-
-      {step === "info" && (
-        <div className="mt-6 space-y-5">
-          <div className="space-y-4">
-            <TextField
-              id="childName"
-              label="Child's name"
-              required
-              value={info.childName}
-              onChange={(e) => setInfo({ ...info, childName: e.target.value })}
-            />
-            <TextField
-              id="childDob"
-              type="date"
-              label="Child's date of birth"
-              required
-              value={info.childDob}
-              onChange={(e) => setInfo({ ...info, childDob: e.target.value })}
-            />
-            {ageWarning && (
-              <p className="text-sm font-semibold text-orange-dark bg-yellow-soft rounded-xl px-3 py-2">
-                Just a heads up: Soccer Cubs is designed for ages 2 and up.
-                Reach out on our{" "}
-                <a href="/contact" className="underline">
-                  contact page
-                </a>{" "}
-                if you have questions about fit.
-              </p>
-            )}
-            <TextField
-              id="childAddress"
-              label="Address"
-              required
-              value={info.childAddress}
-              onChange={(e) => setInfo({ ...info, childAddress: e.target.value })}
-            />
-            <div className="grid grid-cols-3 gap-3">
-              <TextField
-                id="childCity"
-                label="City"
-                required
-                value={info.childCity}
-                onChange={(e) => setInfo({ ...info, childCity: e.target.value })}
-              />
-              <TextField
-                id="childState"
-                label="State"
-                required
-                value={info.childState}
-                onChange={(e) => setInfo({ ...info, childState: e.target.value })}
-              />
-              <TextField
-                id="childZip"
-                label="Zip"
-                required
-                value={info.childZip}
-                onChange={(e) => setInfo({ ...info, childZip: e.target.value })}
-              />
-            </div>
+        <TextField
+          id="childDob"
+          name="childDob"
+          type="date"
+          label="Child's date of birth"
+          required
+          onChange={(e) => {
+            const age = ageInYears(e.target.value);
+            setTooYoung(age !== null && age < 1.5);
+          }}
+        />
+        {tooYoung && (
+          <p className="text-sm font-semibold text-orange-dark bg-yellow-soft rounded-xl px-3 py-2">
+            Just a heads up: Soccer Cubs is designed for ages 2 and up. Reach out on our{" "}
+            <a href="/contact" className="underline">contact page</a> if you have questions about fit.
+          </p>
+        )}
+        <TextField id="childAddress" name="childAddress" label="Home address" required maxLength={200} autoComplete="street-address" />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="col-span-2 sm:col-span-1">
+            <TextField id="childCity" name="childCity" label="City" required maxLength={200} autoComplete="address-level2" />
           </div>
-
-          {needsGroupPicker && (
-            <div>
-              <span className="block mb-1.5 font-semibold text-sm text-brown">
-                Which class time?
-              </span>
-              <div className="space-y-2">
-                {classGroups.map((g) => (
-                  <button
-                    key={g.id}
-                    type="button"
-                    onClick={() => setClassGroupId(g.id)}
-                    className={`w-full text-left rounded-2xl border-2 px-4 py-3.5 transition-[border-color,background-color,box-shadow] duration-200 ${
-                      classGroupId === g.id
-                        ? "border-action bg-yellow-soft shadow-soft"
-                        : "border-brown/25 hover:border-action/60"
-                    }`}
-                  >
-                    <p className="font-heading font-bold text-brown">{g.label}</p>
-                    <p className="text-sm text-brown-soft">
-                      {[g.age_range, g.time_range].filter(Boolean).join(" · ")}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <TextareaField
-            id="notes"
-            label="Anything we should know? (optional: allergies, notes)"
-            value={info.notes}
-            onChange={(e) => setInfo({ ...info, notes: e.target.value })}
-          />
-
-          <div className="pt-2 border-t border-brown/10">
-            <p className="font-heading font-bold text-brown mb-3">Parent #1</p>
-            <div className="space-y-4">
-              <TextField
-                id="parentName"
-                label="Name"
-                required
-                value={info.parentName}
-                onChange={(e) => setInfo({ ...info, parentName: e.target.value })}
-              />
-              <TextField
-                id="parentEmail"
-                type="email"
-                label="Email"
-                required
-                value={info.parentEmail}
-                onChange={(e) => setInfo({ ...info, parentEmail: e.target.value })}
-              />
-              <TextField
-                id="parentPhone"
-                type="tel"
-                label="Phone"
-                required
-                value={info.parentPhone}
-                onChange={(e) => setInfo({ ...info, parentPhone: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="pt-2 border-t border-brown/10">
-            <p className="font-heading font-bold text-brown mb-3">
-              Parent #2 <span className="font-normal text-brown-soft">(optional)</span>
-            </p>
-            <div className="space-y-4">
-              <TextField
-                id="parent2Name"
-                label="Name"
-                value={info.parent2Name}
-                onChange={(e) => setInfo({ ...info, parent2Name: e.target.value })}
-              />
-              <TextField
-                id="parent2Phone"
-                type="tel"
-                label="Phone"
-                value={info.parent2Phone}
-                onChange={(e) => setInfo({ ...info, parent2Phone: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="pt-2 border-t border-brown/10">
-            <p className="font-heading font-bold text-brown mb-3">
-              Emergency Contact #1 <span className="font-normal text-brown-soft">(other than parent)</span>
-            </p>
-            <div className="space-y-4">
-              <TextField
-                id="emergency1Name"
-                label="Name"
-                required
-                value={info.emergency1Name}
-                onChange={(e) => setInfo({ ...info, emergency1Name: e.target.value })}
-              />
-              <TextField
-                id="emergency1Phone"
-                type="tel"
-                label="Phone"
-                required
-                value={info.emergency1Phone}
-                onChange={(e) => setInfo({ ...info, emergency1Phone: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="pt-2 border-t border-brown/10">
-            <p className="font-heading font-bold text-brown mb-3">
-              Emergency Contact #2{" "}
-              <span className="font-normal text-brown-soft">(other than parent, optional)</span>
-            </p>
-            <div className="space-y-4">
-              <TextField
-                id="emergency2Name"
-                label="Name"
-                value={info.emergency2Name}
-                onChange={(e) => setInfo({ ...info, emergency2Name: e.target.value })}
-              />
-              <TextField
-                id="emergency2Phone"
-                type="tel"
-                label="Phone"
-                value={info.emergency2Phone}
-                onChange={(e) => setInfo({ ...info, emergency2Phone: e.target.value })}
-              />
-            </div>
-          </div>
-
-          {error && <p className="text-sm font-semibold text-orange-dark">{error}</p>}
-
-          <div className="flex gap-3 pt-2">
-            {isSessionBased && (
-              <Button variant="ghost" onClick={() => setStep("session")}>
-                Back
-              </Button>
-            )}
-            <Button
-              variant="primary"
-              disabled={loading || !infoComplete}
-              onClick={goToReview}
-            >
-              {loading ? "Loading…" : "See My Price"}
-            </Button>
-          </div>
+          <TextField id="childState" name="childState" label="State" required maxLength={200} autoComplete="address-level1" />
+          <TextField id="childZip" name="childZip" label="Zip" required maxLength={200} autoComplete="postal-code" inputMode="numeric" />
         </div>
-      )}
+        <TextareaField id="notes" name="notes" rows={2} maxLength={5000} label="Anything else we should know? (optional)" />
+      </fieldset>
 
-      {step === "review" && quote && (
-        <div className="mt-6 space-y-6">
-          <div className="bg-yellow-soft rounded-3xl p-6 text-center">
-            <p className="text-sm font-semibold text-brown-soft">{quote.label}</p>
-            <p className="mt-1 font-heading font-extrabold text-4xl text-brown">
-              {formatPrice(quote.priceCents)}
-              {!isSessionBased && (
-                <span className="text-lg font-semibold text-brown-soft">/mo</span>
-              )}
-            </p>
-            <p className="mt-1 text-xs text-brown-soft">
-              {isSessionBased
-                ? "One-time payment."
-                : 'Billed monthly, cancel anytime from "Manage My Subscription."'}
-            </p>
-            {quote.billingNote && (
-              <p className="mt-2 text-sm font-semibold text-orange-dark bg-white rounded-xl px-3 py-2 inline-block">
-                {quote.billingNote}
-              </p>
-            )}
-          </div>
+      <fieldset data-step="1" hidden={step !== 1} className="mt-6 min-w-0 space-y-6">
+        <Group title="You">
+          <TextField id="parentName" name="parentName" label="Your name" required maxLength={200} autoComplete="name" />
+          <TextField id="parentEmail" name="parentEmail" type="email" label="Email" required maxLength={200} autoComplete="email" />
+          <TextField id="parentPhone" name="parentPhone" type="tel" label="Phone" required maxLength={200} autoComplete="tel" />
+          <Extra title="Add a second parent">
+            <TextField id="parent2Name" name="parent2Name" label="Second parent's name" maxLength={200} autoComplete="off" />
+            <TextField id="parent2Phone" name="parent2Phone" type="tel" label="Second parent's phone" maxLength={200} autoComplete="off" />
+          </Extra>
+        </Group>
+        <Group title="Emergency contact (someone other than a parent)">
+          <TextField id="emergency1Name" name="emergency1Name" label="Their name" required maxLength={200} autoComplete="off" />
+          <TextField id="emergency1Phone" name="emergency1Phone" type="tel" label="Their phone" required maxLength={200} autoComplete="off" />
+          <Extra title="Add another emergency contact">
+            <TextField id="emergency2Name" name="emergency2Name" label="Their name" maxLength={200} autoComplete="off" />
+            <TextField id="emergency2Phone" name="emergency2Phone" type="tel" label="Their phone" maxLength={200} autoComplete="off" />
+          </Extra>
+        </Group>
+        <Group title="Safety and photos">
+          <SafetyQuestions />
+        </Group>
+        <TextField id="referredBy" name="referredBy" label="Who referred you? (optional)" maxLength={200} autoComplete="off" />
+      </fieldset>
 
-          <div className="rounded-2xl border border-brown/20 bg-cream p-5 text-sm space-y-1.5">
-            <p>
-              <span className="font-semibold">Child:</span> {info.childName} (DOB{" "}
-              {info.childDob})
-            </p>
-            {selectedGroup && (
+      <fieldset data-step="2" hidden={step !== 2} className="mt-6 min-w-0 space-y-5">
+        {quote && (
+          <>
+            <div className="rounded-2xl border border-brown/20 bg-cream p-5 text-sm space-y-1.5 wrap-anywhere">
+              <p><strong>Child:</strong> {answers.childFirstName} {answers.childLastName}</p>
               <p>
-                <span className="font-semibold">Class time:</span> {selectedGroup.label}
+                <strong>Class:</strong>{" "}
+                {[quote.label, location.class_day, group?.time_range].filter(Boolean).join(", ")}
               </p>
-            )}
-            <p>
-              <span className="font-semibold">Parent:</span> {info.parentName}
+              <p><strong>Parent:</strong> {answers.parentName}, {answers.parentEmail}, {answers.parentPhone}</p>
+            </div>
+            <div className="rounded-3xl bg-yellow-soft p-6 ring-2 ring-action/40">
+              <p className="font-heading font-extrabold text-4xl text-brown">{money(quote.cents)}</p>
+              <p className="mt-2 text-lg font-semibold leading-relaxed text-brown wrap-anywhere">{quote.summary}</p>
+            </div>
+            <ChoiceField type="checkbox" name="agreed" required>
+              <Agreement text={quote.agreement} />
+            </ChoiceField>
+            <p className="text-sm text-brown-soft">
+              Have a promo code? You can add it on the next page, where you pay securely with Stripe.
             </p>
-            <p>
-              <span className="font-semibold">Contact:</span> {info.parentEmail} &middot;{" "}
-              {info.parentPhone}
-            </p>
-          </div>
+          </>
+        )}
+      </fieldset>
 
-          {error && <p className="text-sm font-semibold text-orange-dark">{error}</p>}
+      <p role="alert" className="mt-5 text-sm font-semibold text-orange-dark empty:hidden">{error}</p>
 
-          <div className="flex gap-3">
-            <Button variant="ghost" onClick={() => setStep("info")}>
-              Edit Info
-            </Button>
-            <Button variant="primary" disabled={loading} onClick={handleCheckout}>
-              {loading ? "Redirecting…" : "Confirm & Pay"}
-            </Button>
-          </div>
-        </div>
-      )}
+      <div className="mt-5 flex gap-3">
+        {step > 0 && (
+          <Button type="button" variant="outline" className="min-h-13" disabled={loading} onClick={() => show(step - 1)}>
+            Back
+          </Button>
+        )}
+        <Button type="submit" className="min-h-13 flex-1" disabled={loading}>
+          {loading ? "One moment…" : step === 2 ? "Continue to payment" : "Next"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** The agreed words, with "Terms" as a link. */
+function Agreement({ text }: { text: string }) {
+  const [before, after] = text.split("Terms");
+  return (
+    <>
+      {before}
+      <a href="/terms" target="_blank" rel="noopener" className="font-bold text-action underline underline-offset-4">
+        Terms
+      </a>
+      {after}
+    </>
+  );
+}
+
+function Choices({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-sm font-bold text-brown">{title}</legend>
+      <div className="space-y-3">{children}</div>
+    </fieldset>
+  );
+}
+
+function Choice({ title, detail }: { title: string; detail: string }) {
+  return (
+    <>
+      <span className="block font-heading font-bold">{title}</span>
+      <span className="block text-sm text-brown-soft">{detail}</span>
+    </>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="space-y-4">
+      <h3 className="font-heading font-bold text-lg text-brown">{title}</h3>
+      {children}
     </div>
   );
 }
 
-function StepIndicator({ step, includeSession }: { step: Step; includeSession: boolean }) {
-  const steps: { key: Step; label: string }[] = [
-    ...(includeSession ? [{ key: "session" as const, label: "Session" }] : []),
-    { key: "info", label: "Your Cub" },
-    { key: "review", label: "Pay" },
-  ];
-  const currentIndex = steps.findIndex((s) => s.key === step);
-
+function Extra({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-2">
-      {steps.map((s, i) => (
-        <div key={s.key} className="flex items-center gap-2 flex-1">
-          <div className="flex items-center gap-2">
-            <div
-              className={`h-8 w-8 rounded-full flex items-center justify-center font-heading font-bold text-sm border-2 ${
-                i <= currentIndex
-                  ? "bg-action text-white border-action"
-                  : "bg-white text-brown-soft border-brown/15"
-              }`}
-            >
-              {i + 1}
-            </div>
-            <span
-              className={`text-sm font-semibold hidden sm:inline ${
-                i <= currentIndex ? "text-brown" : "text-brown-soft"
-              }`}
-            >
-              {s.label}
-            </span>
-          </div>
-          {i < steps.length - 1 && (
-            <div
-              className={`h-0.5 flex-1 rounded ${
-                i < currentIndex ? "bg-orange" : "bg-brown/10"
-              }`}
-            />
-          )}
-        </div>
-      ))}
+    <details>
+      <summary className="flex min-h-11 cursor-pointer items-center font-bold text-action underline underline-offset-4">
+        {title} (optional)
+      </summary>
+      <div className="mt-2 space-y-4">{children}</div>
+    </details>
+  );
+}
+
+function Progress({ step }: { step: number }) {
+  return (
+    <div>
+      <p className="font-heading font-bold text-brown" aria-live="polite">
+        Step {step + 1} of {STEPS.length}: {STEPS[step]}
+      </p>
+      <div className="mt-3 flex gap-2" aria-hidden="true">
+        {STEPS.map((name, i) => (
+          <div key={name} className={`h-2 flex-1 rounded-full ${i <= step ? "bg-action" : "bg-brown/10"}`} />
+        ))}
+      </div>
     </div>
   );
 }

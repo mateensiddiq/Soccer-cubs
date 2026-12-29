@@ -32,5 +32,7 @@ export function formatFreezeDate(unixSeconds: number): string {
     month: "long",
     day: "numeric",
     year: "numeric",
+    // The server's clock is UTC, where an evening sign-up is already tomorrow.
+    timeZone: "America/New_York",
   });
 }

@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "./supabase";
 
 const TOKEN_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const ANSWERS_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 function getSecret() {
   const secret = process.env.BILLING_LINK_SECRET;
@@ -16,33 +17,66 @@ function sign(payload: string) {
   return createHmac("sha256", getSecret()).update(payload).digest("base64url");
 }
 
-export function createBillingToken(stripeCustomerId: string): string {
-  const payload = JSON.stringify({
-    customerId: stripeCustomerId,
-    exp: Date.now() + TOKEN_TTL_MS,
-  });
+function seal(data: object, ttlMs: number): string {
+  const payload = JSON.stringify({ ...data, exp: Date.now() + ttlMs });
   const encodedPayload = Buffer.from(payload).toString("base64url");
-  const signature = sign(encodedPayload);
-  return `${encodedPayload}.${signature}`;
+  return `${encodedPayload}.${sign(encodedPayload)}`;
 }
 
-export function verifyBillingToken(token: string): string | null {
+function open(token: string): Record<string, unknown> | null {
   const [encodedPayload, signature] = token.split(".");
   if (!encodedPayload || !signature) return null;
 
-  const expectedSignature = sign(encodedPayload);
   const a = Buffer.from(signature);
-  const b = Buffer.from(expectedSignature);
+  const b = Buffer.from(sign(encodedPayload));
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
 
   try {
     const payload = JSON.parse(Buffer.from(encodedPayload, "base64url").toString());
-    if (typeof payload.exp !== "number" || Date.now() > payload.exp) return null;
-    if (typeof payload.customerId !== "string") return null;
-    return payload.customerId;
+    return typeof payload.exp === "number" && Date.now() <= payload.exp ? payload : null;
   } catch {
     return null;
   }
+}
+
+export function createBillingToken(stripeCustomerId: string): string {
+  return seal({ customerId: stripeCustomerId }, TOKEN_TTL_MS);
+}
+
+export function verifyBillingToken(token: string): string | null {
+  const customerId = open(token)?.customerId;
+  return typeof customerId === "string" ? customerId : null;
+}
+
+// Emailed to families who joined before we asked about allergies, consent and
+// photos. The different field name means it can never open the billing page.
+export function createAnswersToken(enrollmentId: string): string {
+  return seal({ answersFor: enrollmentId }, ANSWERS_TTL_MS);
+}
+
+/** The family's kids who still need answers, or null for a bad or expired link. */
+export async function kidsNeedingAnswers(
+  token: string
+): Promise<{ id: string; child_name: string }[] | null> {
+  const enrollmentId = open(token)?.answersFor;
+  if (typeof enrollmentId !== "string") return null;
+  const db = supabaseAdmin();
+  const { data: own, error } = await db
+    .from("enrollments")
+    .select("parent_email")
+    .eq("id", enrollmentId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!own) return null;
+  const { data, error: kidsError } = await db
+    .from("enrollments")
+    .select("id, child_name")
+    .ilike("parent_email", exactIlike(own.parent_email))
+    .in("status", ["active", "past_due"])
+    .is("emergency_care_ok_at", null)
+    .order("child_name");
+  if (kidsError) throw new Error(kidsError.message);
+  return data;
 }
 
 /** Matches an email regardless of capitals, without `_` acting as a wildcard. */

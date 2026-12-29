@@ -58,9 +58,14 @@ const FAQ_GROUPS: FaqGroup[] = [
     title: "Billing & Membership",
     items: [
       {
-        question: "How does billing work if I sign up in the middle of the month?",
+        question: "How does monthly billing work?",
         answer:
-          "It depends on when you sign up. Enroll on or before the 17th and you're billed the full monthly rate right away. Sign up on or after the 18th and you'll pay half price for that first, partial month. Sign up on or after the 25th and the rest of that month is free. Either way, your cub is welcome at any class for the remainder of the month you join, and billing moves to the full monthly rate starting the 1st of the following month.",
+          "It's $100 when you sign up, then $100 on that same day every month until you cancel. If you sign up on the 10th, you're charged on the 10th of each month. Families who joined before December 28, 2026 are still billed on the 1st.",
+      },
+      {
+        question: "What if my cub doesn't like it?",
+        answer:
+          "Email joinsoccercubs@gmail.com within 14 days of your first payment and we'll refund that payment in full. After 14 days, payments already charged aren't refunded.",
       },
       {
         question: "Do you bill through holidays and summer break?",
@@ -75,7 +80,7 @@ const FAQ_GROUPS: FaqGroup[] = [
       {
         question: "How do I cancel my subscription?",
         answer:
-          "Head to the Manage My Subscription page (linked in the footer) and enter your email for a secure link to your account. Just be sure to cancel before your next monthly payment is charged. Once that charge goes through, your cub is enrolled for that month and we're not able to cancel or refund it.",
+          "Head to the Manage My Subscription page (linked in the footer) and enter your email for a secure link to your account. No phone call needed. Future charges stop, and your cub keeps coming to class until the end of the month you've already paid for.",
       },
     ],
   },

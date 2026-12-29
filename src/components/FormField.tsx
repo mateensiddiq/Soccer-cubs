@@ -36,6 +36,23 @@ export function SelectField({ label, id, className = "", children, ...props }: S
   );
 }
 
+const choiceClasses =
+  "flex min-h-13 cursor-pointer items-center gap-3 rounded-2xl border-2 border-brown/25 px-4 py-3 text-brown transition-[border-color,background-color] duration-200 hover:border-action/60 has-[:checked]:border-action has-[:checked]:bg-yellow-soft has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-action/25";
+
+/** A big tappable box around a checkbox or radio button. */
+export function ChoiceField({
+  children,
+  type,
+  ...props
+}: ComponentPropsWithoutRef<"input"> & { type: "checkbox" | "radio" }) {
+  return (
+    <label className={choiceClasses}>
+      <input type={type} className="h-6 w-6 shrink-0" {...props} />
+      <span className="min-w-0 leading-snug">{children}</span>
+    </label>
+  );
+}
+
 // Invisible spam trap: real visitors never see or reach this field (it's
 // positioned off-screen, not display:none, and skipped from tab order and
 // screen readers), but simple bots that blindly fill every input will

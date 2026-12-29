@@ -3,9 +3,9 @@ import { after } from "next/server";
 import { getStripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabase";
 import { escapeHtml, sendOwnerNotification, sendParentEmail } from "@/lib/email";
-import { siteUrl } from "@/lib/siteUrl";
-import { computeMonthlyBillingPlan } from "@/lib/monthlyBilling";
-import { buildWelcomeEmail } from "@/lib/emailTemplates";
+import { EMAIL_REPLY_TO } from "@/lib/parentEmails";
+import { formatFreezeDate } from "@/lib/subscriptionFreeze";
+import { buildConfirmationEmail, buildWelcomeEmail } from "@/lib/emailTemplates";
 import { easternDateParts, formatDate } from "@/lib/easternTime";
 import { enrollmentFieldsFrom } from "@/lib/subscriptionSync";
 import type { Alert } from "@/types/database";
@@ -94,7 +94,7 @@ export async function POST(request: Request) {
         .eq("id", enrollmentId)
         .eq("status", "pending")
         .select(
-          "child_name, parent_name, parent_email, location_id, is_full_year, created_at, locations(name, first_billing_date, monthly_price_cents), sessions(name), class_groups(label)"
+          "child_name, parent_name, parent_email, is_full_year, referred_by, source, locations(name, class_day, monthly_price_cents), sessions(name), class_groups(label, time_range)"
         )
         .maybeSingle();
 
@@ -105,30 +105,14 @@ export async function POST(request: Request) {
       }
 
       if (enrollment) {
-        const enrollmentWithRelations = enrollment as unknown as {
-          locations?: { name?: string; first_billing_date: string | null; monthly_price_cents: number | null };
-          sessions?: { name?: string };
-          class_groups?: { label?: string };
-        };
-        const locationName = enrollmentWithRelations.locations?.name ?? "your daycare";
-        const groupLabel = enrollmentWithRelations.class_groups?.label;
-        const billingUrl = `${siteUrl()}/billing`;
-        const billingNote = enrollmentWithRelations.locations
-          ? computeMonthlyBillingPlan(
-              enrollmentWithRelations.locations,
-              new Date(enrollment.created_at)
-            ).billingNote
-          : undefined;
-
-        // Recurring monthly enrollments have a real subscription to manage;
-        // one-time session/full-year payments don't, so don't point them at
-        // a "manage subscription" page with nothing to show them.
-        const isRecurring = Boolean(session.subscription);
-        const enrollmentDetail = enrollment.is_full_year
-          ? " for the full year"
-          : enrollmentWithRelations.sessions?.name
-            ? ` for ${enrollmentWithRelations.sessions.name}`
-            : "";
+        const { locations: school, sessions: paidSession, class_groups: group } =
+          enrollment as unknown as {
+            locations: { name: string; class_day: string | null; monthly_price_cents: number | null } | null;
+            sessions: { name: string } | null;
+            class_groups: { label: string; time_range: string | null } | null;
+          };
+        const locationName = school?.name ?? "your daycare";
+        const groupLabel = group?.label;
 
         // Stripe expects a fast response to consider a webhook delivered —
         // the enrollment is already saved as active above, so send the
@@ -138,21 +122,25 @@ export async function POST(request: Request) {
         // reported as failed, even though the enrollment itself saved fine.
         after(async () => {
           try {
-            await sendParentEmail(
-              enrollment.parent_email,
-              "You're signed up for Soccer Cubs! ⚽",
-              `
-                <p>Hi ${escapeHtml(enrollment.parent_name)},</p>
-                <p>${escapeHtml(enrollment.child_name)} is officially enrolled in Soccer Cubs at ${locationName}${enrollmentDetail}${groupLabel ? ` (${groupLabel})` : ""}! We can't wait to see them on the field.</p>
-                ${billingNote ? `<p><strong>${billingNote}</strong></p>` : ""}
-                ${
-                  isRecurring
-                    ? `<p>You can manage your subscription anytime from the <a href="${billingUrl}">Manage My Subscription</a> page.</p>`
-                    : ""
-                }
-                <p>See you soon!<br/>Soccer Cubs</p>
-              `
-            );
+            let monthly = null;
+            if (session.subscription) {
+              const subscription = await stripe.subscriptions.retrieve(session.subscription as string);
+              monthly = {
+                cents: school?.monthly_price_cents ?? subscription.items.data[0].price.unit_amount ?? 0,
+                nextCharge: formatFreezeDate(subscription.items.data[0].current_period_end),
+              };
+            }
+            const confirmation = buildConfirmationEmail({
+              childName: enrollment.child_name,
+              parentName: enrollment.parent_name,
+              school: locationName,
+              classDay: school?.class_day ?? null,
+              classTime: group?.time_range ?? null,
+              sessionName: enrollment.is_full_year ? "Remaining Sessions" : (paidSession?.name ?? null),
+              paidTodayCents: session.amount_total ?? 0,
+              monthly,
+            });
+            await sendParentEmail(enrollment.parent_email, confirmation.subject, confirmation.html);
           } catch (err) {
             console.error("Failed to send parent confirmation email", err);
           }
@@ -176,10 +164,29 @@ export async function POST(request: Request) {
             await sendOwnerNotification(
               `New signup: ${enrollment.child_name}`,
               `<p><strong>${escapeHtml(enrollment.child_name)}</strong> just enrolled at <strong>${locationName}</strong>${groupLabel ? ` (${groupLabel})` : ""}.</p>
-               <p>Parent: ${escapeHtml(enrollment.parent_name)} (${escapeHtml(enrollment.parent_email)})</p>`
+               <p>Parent: ${escapeHtml(enrollment.parent_name)} (${escapeHtml(enrollment.parent_email)})</p>
+               ${enrollment.source ? `<p>Came from: ${escapeHtml(enrollment.source)}</p>` : ""}`
             );
           } catch (err) {
             console.error("Failed to send owner notification email", err);
+          }
+
+          if (enrollment.referred_by) {
+            try {
+              const refundEnds = formatFreezeDate(session.created + 14 * 24 * 60 * 60);
+              await sendParentEmail(
+                EMAIL_REPLY_TO,
+                `Referral: ${enrollment.parent_name} was referred by ${enrollment.referred_by}`,
+                `<p><strong>${escapeHtml(enrollment.parent_name)}</strong> (${escapeHtml(enrollment.parent_email)}) just signed up at <strong>${escapeHtml(locationName)}</strong> and said they were referred by <strong>${escapeHtml(enrollment.referred_by)}</strong>.</p>
+                 <p>Their 14-day refund window ends ${refundEnds}. After that, add the $30 credit for the family who referred them. ${
+                   session.total_details?.amount_discount
+                     ? "The new family already used a promo code at sign-up."
+                     : "The new family didn't use a promo code, so they're owed $30 too."
+                 }</p>`
+              );
+            } catch (err) {
+              console.error("Failed to send referral email", err);
+            }
           }
         });
       }

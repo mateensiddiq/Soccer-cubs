@@ -1,13 +1,36 @@
 import type { Metadata } from "next";
+import { z } from "zod";
 import { CheckCircle } from "@phosphor-icons/react/dist/ssr";
 import Container from "@/components/Container";
 import { ButtonLink } from "@/components/Button";
+import { supabaseAdmin } from "@/lib/supabase";
 
 export const metadata: Metadata = {
   title: "You're Signed Up! | Soccer Cubs",
 };
 
-export default function SignupSuccessPage() {
+// The address only names a class time, never a family, so it's safe to share.
+async function getClass(id: string | undefined) {
+  if (!z.string().uuid().safeParse(id).success) return null;
+  const { data } = await supabaseAdmin()
+    .from("class_groups")
+    .select("time_range, locations(name, class_day)")
+    .eq("id", id)
+    .maybeSingle();
+  return data as unknown as {
+    time_range: string | null;
+    locations: { name: string; class_day: string | null };
+  } | null;
+}
+
+export default async function SignupSuccessPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ class?: string }>;
+}) {
+  const classTime = await getClass((await searchParams).class);
+  const when = [classTime?.locations.class_day, classTime?.time_range].filter(Boolean).join(", ");
+
   return (
     <section className="py-24 sm:py-32">
       <Container className="max-w-lg text-center">
@@ -17,16 +40,14 @@ export default function SignupSuccessPage() {
         <h1 className="rise mt-6 font-heading font-extrabold text-4xl text-brown">
           You&apos;re on the team!
         </h1>
-        <p className="mt-4 text-lg text-brown-soft leading-relaxed">
-          Thanks for signing up for Soccer Cubs! A confirmation email is on
-          its way with everything you need to know before class.
-        </p>
-        <p className="mt-3 text-sm text-brown-soft">
-          You can manage or cancel your subscription anytime from the{" "}
-          <a href="/billing" className="text-action font-bold underline underline-offset-4">
-            Manage My Subscription
-          </a>{" "}
-          page.
+        {classTime && when && (
+          <div className="mt-6 rounded-3xl bg-yellow-soft p-6 text-brown">
+            <p className="font-semibold">Class at {classTime.locations.name}</p>
+            <p className="mt-1 font-heading font-extrabold text-2xl">{when}</p>
+          </div>
+        )}
+        <p className="mt-6 text-lg text-brown-soft leading-relaxed">
+          Thanks for signing up for Soccer Cubs! Check your email for your confirmation.
         </p>
         <div className="mt-9">
           <ButtonLink href="/" variant="primary">

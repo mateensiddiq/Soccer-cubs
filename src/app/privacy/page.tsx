@@ -20,8 +20,8 @@ const SECTIONS: LegalSectionData[] = [
         <ul>
           <li>
             <strong>Your child:</strong> name, date of birth, home address,
-            the class group or session you choose, and any notes you decide
-            to share, such as allergies or health information.
+            the class group or session you choose, allergies or medical
+            needs, and any notes you decide to share.
           </li>
           <li>
             <strong>Parents or guardians:</strong> your name, email address,
@@ -32,6 +32,15 @@ const SECTIONS: LegalSectionData[] = [
             <strong>Emergency contacts:</strong> the names and phone numbers
             of up to two people other than the parents. Please only list
             someone who has agreed to be contacted.
+          </li>
+          <li>
+            <strong>Your permissions:</strong> your answers about emergency
+            medical care, taking part, and photos, plus when you agreed to our
+            Terms and the wording you agreed to.
+          </li>
+          <li>
+            <strong>How you found us:</strong> who referred you, if you tell
+            us, and which flyer or link brought you to our site.
           </li>
         </ul>
         <p>
@@ -70,7 +79,8 @@ const SECTIONS: LegalSectionData[] = [
           We do not use advertising cookies or cross-site tracking cookies.
           The only cookie our website sets is a sign-in cookie used by Coach
           Mateen to open the private class roster. Visitors and parents never
-          receive it.
+          receive it. If you arrive from one of our flyers, your browser
+          remembers which one until you close the tab.
         </p>
         <p>
           When you pay, you&apos;ll be on a page hosted by Stripe, which may
@@ -107,6 +117,11 @@ const SECTIONS: LegalSectionData[] = [
             Send occasional updates about your child&apos;s class, such as
             news and photos from recent sessions.
           </li>
+          <li>
+            Use your child&apos;s photo on our website, flyers, or social media
+            only if you gave us permission.
+          </li>
+          <li>Thank families who refer others.</li>
           <li>Respond to messages and event inquiries.</li>
           <li>Protect the site from spam, fraud, and misuse.</li>
           <li>Meet legal, tax, and accounting obligations.</li>
@@ -261,7 +276,7 @@ export default function PrivacyPage() {
     <LegalPage
       title="Privacy Policy"
       subtitle="What we collect, why we collect it, and how we look after it."
-      updated="September 19, 2026"
+      updated="December 28, 2026"
       intro={
         <p>
           Soccer Cubs runs on-site youth soccer classes at daycares across
@@ -273,7 +288,7 @@ export default function PrivacyPage() {
       }
       summary={[
         "We collect only what we need to enroll your child, run class safely, and bill you.",
-        "We never sell your information or use it for advertising.",
+        "We never sell your information, and we use a child's photo in advertising only with your permission.",
         "Your card number goes straight to Stripe. We never see or store it.",
         "Your child's details are kept in a private roster behind a login that only we use.",
         "You can ask to see, fix, or delete your information at any time.",

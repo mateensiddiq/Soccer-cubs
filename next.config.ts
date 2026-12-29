@@ -52,6 +52,14 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Same: this link opens a family's form.
+        source: "/family",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
+      {
         source: "/admin/:path*",
         headers: [
           { key: "X-Robots-Tag", value: "noindex, nofollow" },

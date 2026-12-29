@@ -1,4 +1,50 @@
 import { escapeHtml } from "./email";
+import { money } from "./signupTerms";
+import { siteUrl } from "./siteUrl";
+
+/** The receipt-style email sent right after payment. */
+export function buildConfirmationEmail(d: {
+  childName: string;
+  parentName: string;
+  school: string;
+  classDay: string | null;
+  classTime: string | null;
+  /** The session paid for, when it isn't a monthly membership. */
+  sessionName: string | null;
+  paidTodayCents: number;
+  monthly: { cents: number; nextCharge: string } | null;
+}): { subject: string; html: string } {
+  const terms = `<a href="${siteUrl()}/terms">Terms</a>`;
+  const when = [d.classDay, d.classTime].filter(Boolean).join(", ");
+  const rows = [
+    ["School", d.school],
+    ["Class", when || "We'll email you the class time before the first class."],
+    ...(d.sessionName ? [["Session", d.sessionName]] : []),
+    ["Paid today", money(d.paidTodayCents)],
+    ...(d.monthly
+      ? [
+          ["Monthly charge", `${money(d.monthly.cents)}, repeating every month until you cancel`],
+          ["Next charge", d.monthly.nextCharge],
+        ]
+      : [["Renewal", "None. This was a one-time payment."]]),
+  ];
+  return {
+    subject: "You're signed up for Soccer Cubs! ⚽",
+    html: `
+      <p>Hi ${escapeHtml(d.parentName)},</p>
+      <p>${escapeHtml(d.childName)} is officially enrolled in Soccer Cubs! Here are your details:</p>
+      <ul>${rows.map(([label, value]) => `<li><strong>${label}:</strong> ${escapeHtml(value)}</li>`).join("")}</ul>
+      ${
+        d.monthly
+          ? `<p><strong>How to cancel:</strong> cancel anytime online at <a href="${siteUrl()}/billing">joinsoccercubs.com/billing</a>. No phone call needed. Future charges stop, and classes continue to the end of the month you've paid for.</p>`
+          : ""
+      }
+      <p><strong>2-week guarantee:</strong> not happy within 14 days of your first payment? Email <a href="mailto:joinsoccercubs@gmail.com">joinsoccercubs@gmail.com</a> and we'll refund that payment in full.</p>
+      <p>You agreed to our ${terms} when you signed up. Please keep this email for your records.</p>
+      <p>See you soon!<br/>Soccer Cubs</p>
+    `,
+  };
+}
 
 export function buildWelcomeEmail({
   childName,

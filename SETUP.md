@@ -230,8 +230,11 @@ rebuild it from scratch, run `supabase/schema.sql` and then
 ## Parent emails (`/admin/emails`)
 
 **Before publishing it:** run `supabase/migrations/008_add_parent_emails.sql`
-then `009_add_school_subject.sql`
+then `009_add_school_subject.sql`, then `010_add_signup_answers.sql`
 in the live project's SQL Editor.
+
+**When you change the Terms:** also change `TERMS_VERSION` in
+`src/lib/signupTerms.ts` to that day's date. It's saved with every sign-up.
 
 **Delivery reports:** in Resend, open **Webhooks > Add webhook**.
 

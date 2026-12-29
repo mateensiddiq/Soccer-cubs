@@ -66,6 +66,17 @@ export type Enrollment = {
   emergency1_phone: string;
   emergency2_name: string | null;
   emergency2_phone: string | null;
+  allergies: string | null;
+  emergency_care_ok_at: string | null;
+  activity_ok_at: string | null;
+  photos_families: boolean | null;
+  photos_public: boolean | null;
+  referred_by: string | null;
+  source: string | null;
+  terms_agreed_at: string | null;
+  terms_version: string | null;
+  terms_wording: string | null;
+  answers_requested_at: string | null;
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
   status: "pending" | "active" | "canceled" | "past_due";

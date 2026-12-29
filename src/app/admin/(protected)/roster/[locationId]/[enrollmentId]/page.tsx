@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/adminAuth";
+import { formatFreezeDate } from "@/lib/subscriptionFreeze";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,9 @@ function formatAge(dob: string): string {
   if (years < 1) return `${months} mo`;
   return months === 0 ? `${years} yr` : `${years} yr ${months} mo`;
 }
+
+const yesNo = (answer: boolean | null) =>
+  answer === null ? "Not answered, so treat as no" : answer ? "Yes" : "No";
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   if (!value) return null;
@@ -99,7 +103,31 @@ export default async function PlayerDetailPage({
           }
         />
 
+        <Field label="Allergies or medical needs" value={enrollment.allergies ?? "Not answered yet"} />
+
         <Field label="Notes" value={enrollment.notes} />
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field
+            label="Emergency medical care"
+            value={enrollment.emergency_care_ok_at ? "Permission given" : "Not answered yet"}
+          />
+          <Field
+            label="Able to take part"
+            value={enrollment.activity_ok_at ? "Confirmed" : "Not answered yet"}
+          />
+          <Field label="Photos to class families" value={yesNo(enrollment.photos_families)} />
+          <Field label="Photos on website, flyers, social" value={yesNo(enrollment.photos_public)} />
+          <Field label="Referred by" value={enrollment.referred_by} />
+          <Field label="Came from" value={enrollment.source} />
+          <Field
+            label="Agreed to the Terms"
+            value={
+              enrollment.terms_agreed_at &&
+              `${formatFreezeDate(new Date(enrollment.terms_agreed_at).getTime() / 1000)} (Terms dated ${enrollment.terms_version})`
+            }
+          />
+        </div>
 
         <div className="pt-4 border-t border-white/10">
           <p className="font-semibold mb-2">Parent #1</p>

@@ -35,6 +35,17 @@ export function parseTimeRange(range: string | null): { start: number; end: numb
   return { start: start > end ? start - 720 : start, end };
 }
 
+/** Minutes per class, or null when times are missing or the classes differ. */
+export function classLength(ranges: (string | null)[]): number | null {
+  const lengths = new Set(
+    ranges.map((r) => {
+      const time = parseTimeRange(r);
+      return time && time.end - time.start;
+    })
+  );
+  return lengths.size === 1 ? [...lengths][0] : null;
+}
+
 /** `iso` is a YYYY-MM-DD calendar date. */
 export function classesOn(
   iso: string,

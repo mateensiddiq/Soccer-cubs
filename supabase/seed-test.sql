@@ -21,7 +21,7 @@ begin
     values (sla, 'Ages 4-5', '4-5', '2:30 - 3:00 PM', 0) returning id into g45;
   insert into class_groups (location_id, label, age_range, time_range, display_order)
     values (sla, 'Ages 2-3', '2-3', '3:15 - 3:45 PM', 1) returning id into g23;
-  insert into class_groups (location_id, label, time_range) values (ka, 'Monday', '10:00 - 11:00 AM') returning id into gka;
+  insert into class_groups (location_id, label, time_range) values (ka, 'Monday', '10:00 - 10:30 AM') returning id into gka;
   insert into class_groups (location_id, label, time_range) values (har, 'After School', '12:25 - 1:00 PM') returning id into ghar;
 
   insert into sessions (location_id, name, start_date, end_date, class_count, price_cents, display_order, active)
